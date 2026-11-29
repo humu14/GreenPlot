@@ -1,0 +1,938 @@
+{
+  "info": {
+    "name": "GreenPlot API - Humaira Ayesha (23301683)",
+    "description": "CSE471 Assignment 03. Express + MongoDB backend on port 1683.\nNo token needed. Run the \"0. Auth\" folder first: it saves {{userId}} (owner) and {{userId2}} (second gardener).\nFeature 01: Crop Journal. Feature 02: Seed Library.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:1683/api"
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "userId2",
+      "value": ""
+    },
+    {
+      "key": "journalId",
+      "value": ""
+    },
+    {
+      "key": "entryId",
+      "value": ""
+    },
+    {
+      "key": "seedId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Auth",
+      "item": [
+        {
+          "name": "Register gardener (owner)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b.user && b.user._id) pm.collectionVariables.set('userId', b.user && b.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Humaira Ayesha\",\n  \"email\": \"humaira@greenplot.test\",\n  \"password\": \"garden123\",\n  \"area\": \"Mohakhali, Dhaka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Creates a gardener account and returns the user; its _id is saved as {{userId}}. Returns 409 if the email exists; use Login then."
+          }
+        },
+        {
+          "name": "Login gardener (owner)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b.user && b.user._id) pm.collectionVariables.set('userId', b.user && b.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"humaira@greenplot.test\",\n  \"password\": \"garden123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register second gardener (borrower)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b.user && b.user._id) pm.collectionVariables.set('userId2', b.user && b.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Second Gardener\",\n  \"email\": \"gardener2@greenplot.test\",\n  \"password\": \"garden123\",\n  \"area\": \"Banani, Dhaka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login second gardener",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b.user && b.user._id) pm.collectionVariables.set('userId2', b.user && b.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"gardener2@greenplot.test\",\n  \"password\": \"garden123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feature 01 - Crop Journal",
+      "item": [
+        {
+          "name": "Create crop journal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b._id) pm.collectionVariables.set('journalId', b._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"owner\": \"{{userId}}\",\n  \"cropType\": \"Tomato\",\n  \"variety\": \"Roma\",\n  \"sowingDate\": \"2026-09-20\",\n  \"seedSource\": \"GreenPlot seed library\",\n  \"garden\": \"Banani Rooftop Garden\",\n  \"plot\": \"P-3\",\n  \"visibility\": \"garden\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/journals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals"
+              ]
+            },
+            "description": "JSON body, or multipart form-data with an optional \"coverPhoto\" file."
+          }
+        },
+        {
+          "name": "List my crop journals",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/journals?owner={{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals"
+              ],
+              "query": [
+                {
+                  "key": "owner",
+                  "value": "{{userId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List garden journals (filter)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/journals?garden=Banani Rooftop Garden&cropType=Tomato&status=active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals"
+              ],
+              "query": [
+                {
+                  "key": "garden",
+                  "value": "Banani Rooftop Garden"
+                },
+                {
+                  "key": "cropType",
+                  "value": "Tomato"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get crop journal by id",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/journals/{{journalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals",
+                "{{journalId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update crop journal",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variety\": \"Roma VF\",\n  \"plot\": \"P-5\",\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/journals/{{journalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals",
+                "{{journalId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add journal entry (with photos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b._id) pm.collectionVariables.set('entryId', b._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "date",
+                  "value": "2026-10-15",
+                  "type": "text"
+                },
+                {
+                  "key": "note",
+                  "value": "Transplanted to grow bags. Watering every morning.",
+                  "type": "text"
+                },
+                {
+                  "key": "stage",
+                  "value": "seedling",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "type": "file",
+                  "src": [],
+                  "description": "Pick an image (jpg, png, webp, gif; max 5 MB)"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/journals/{{journalId}}/entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals",
+                "{{journalId}}",
+                "entries"
+              ]
+            },
+            "description": "multipart/form-data. \"photos\" can be repeated up to 5 times."
+          }
+        },
+        {
+          "name": "Update journal entry",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "note",
+                  "value": "Transplanted; first true leaves visible.",
+                  "type": "text"
+                },
+                {
+                  "key": "stage",
+                  "value": "vegetative",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/journals/{{journalId}}/entries/{{entryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals",
+                "{{journalId}}",
+                "entries",
+                "{{entryId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete journal entry",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/journals/{{journalId}}/entries/{{entryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals",
+                "{{journalId}}",
+                "entries",
+                "{{entryId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete crop journal",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/journals/{{journalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "journals",
+                "{{journalId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feature 02 - Seed Library",
+      "item": [
+        {
+          "name": "List seeds to share",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b._id) pm.collectionVariables.set('seedId', b._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"owner\": \"{{userId}}\",\n  \"cropType\": \"Chili\",\n  \"variety\": \"Bombay Morich\",\n  \"quantity\": 10,\n  \"unit\": \"packet\",\n  \"harvestYear\": 2026,\n  \"growingNotes\": \"Full sun, water sparingly.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/seeds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Browse seed library (search + filter)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seeds?search=morich&cropType=Chili&availableOnly=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "morich"
+                },
+                {
+                  "key": "cropType",
+                  "value": "Chili"
+                },
+                {
+                  "key": "availableOnly",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crop types for filter",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seeds/crop-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds",
+                "crop-types"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get seed by id",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seeds/{{seedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds",
+                "{{seedId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update seed listing",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 12,\n  \"growingNotes\": \"Full sun. Germinates in 7-10 days.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/seeds/{{seedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds",
+                "{{seedId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Request seed packets (borrower)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const b = pm.response.json();",
+                  "if (b._id) pm.collectionVariables.set('requestId', b._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"borrower\": \"{{userId2}}\",\n  \"quantity\": 2,\n  \"message\": \"For my rooftop pots this winter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/seeds/{{seedId}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds",
+                "{{seedId}}",
+                "requests"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Incoming requests (owner)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seed-requests?owner={{userId}}&status=pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seed-requests"
+              ],
+              "query": [
+                {
+                  "key": "owner",
+                  "value": "{{userId}}"
+                },
+                {
+                  "key": "status",
+                  "value": "pending"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "My borrow requests (borrower)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seed-requests?borrower={{userId2}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seed-requests"
+              ],
+              "query": [
+                {
+                  "key": "borrower",
+                  "value": "{{userId2}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve request (owner)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seed-requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seed-requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Decline request (owner)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seed-requests/{{requestId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seed-requests",
+                "{{requestId}}",
+                "decline"
+              ]
+            },
+            "description": "Only works on a pending request. To test it, send a new request and decline it instead of approving."
+          }
+        },
+        {
+          "name": "Cancel request (borrower)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seed-requests/{{requestId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seed-requests",
+                "{{requestId}}",
+                "cancel"
+              ]
+            },
+            "description": "Only works on a pending request."
+          }
+        },
+        {
+          "name": "Mark seeds returned (borrower)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"returnedQuantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/seed-requests/{{requestId}}/return",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seed-requests",
+                "{{requestId}}",
+                "return"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Seed borrowing history",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seeds/{{seedId}}/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds",
+                "{{seedId}}",
+                "history"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete seed listing",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seeds/{{seedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seeds",
+                "{{seedId}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

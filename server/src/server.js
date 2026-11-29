@@ -1,0 +1,44 @@
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const morgan = require('morgan');
+const mongoose = require('mongoose');
+
+const authRoutes = require('./routes/authRoutes');
+const journalRoutes = require('./routes/journalRoutes');
+const seedRoutes = require('./routes/seedRoutes');
+const seedRequestRoutes = require('./routes/seedRequestRoutes');
+const { notFound, errorHandler } = require('./middleware/error');
+
+const app = express();
+
+app.use(cors({ origin: process.env.CLIENT_URL || '*' }));
+app.use(express.json());
+app.use(morgan('dev'));
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/journals', journalRoutes);
+app.use('/api/seeds', seedRoutes);
+app.use('/api/seed-requests', seedRequestRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
+
+const PORT = process.env.PORT || 1683;
+
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(() => {
+    console.log('MongoDB connected');
+    app.listen(PORT, () => console.log(`GreenPlot API running on http://127.0.0.1:${PORT}`));
+  })
+  .catch((err) => {
+    console.error('MongoDB connection failed:', err.message);
+    process.exit(1);
+  });
