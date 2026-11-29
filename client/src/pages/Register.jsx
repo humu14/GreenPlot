@@ -4,12 +4,13 @@ import { useAuth } from '../auth.jsx'
 import { errMsg } from '../api'
 
 export default function Register() {
-  const { user, register } = useAuth()
+  const { user, loading, register } = useAuth()
   const nav = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', area: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  if (loading) return <div className="page muted">Loading…</div>
   if (user) return <Navigate to="/journals" replace />
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 

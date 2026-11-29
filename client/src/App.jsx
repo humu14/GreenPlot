@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
 import Login from './pages/Login.jsx'
@@ -7,6 +8,11 @@ import JournalDetail from './pages/JournalDetail.jsx'
 import SeedLibrary from './pages/SeedLibrary.jsx'
 import SeedDetail from './pages/SeedDetail.jsx'
 import SeedRequests from './pages/SeedRequests.jsx'
+import CoordinatorApplications from './pages/CoordinatorApplications.jsx'
+import PlantIdentification, { GardenIdentifications } from './pages/PlantIdentification.jsx'
+
+const Gardens = lazy(() => import('./pages/Gardens.jsx'))
+const GardenDetail = lazy(() => import('./pages/Gardens.jsx').then(({ GardenDetail }) => ({ default: GardenDetail })))
 
 function Private({ children }) {
   const { user, loading } = useAuth()
@@ -25,6 +31,8 @@ function Nav() {
         </NavLink>
         {user && (
           <nav className="links">
+            <NavLink to="/gardens">Gardens</NavLink>
+            <NavLink to="/identify">Plant Identification</NavLink>
             <NavLink to="/journals">Crop Journal</NavLink>
             <NavLink to="/seeds" end>Seed Library</NavLink>
             <NavLink to="/seeds/requests">Seed Requests</NavLink>
@@ -37,9 +45,13 @@ function Nav() {
             <span className="who-name">{user.name}</span>
             <button
               className="btn ghost sm"
-              onClick={() => {
-                logout()
-                nav('/login')
+              onClick={async () => {
+                try {
+                  await logout()
+                  nav('/login')
+                } catch {
+                  alert('Could not log out. Try again.')
+                }
               }}
             >
               Log out
@@ -61,17 +73,24 @@ export default function App() {
     <>
       <Nav />
       <main>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={<Navigate to="/journals" replace />} />
-          <Route path="/journals" element={<Private><Journals /></Private>} />
-          <Route path="/journals/:id" element={<Private><JournalDetail /></Private>} />
-          <Route path="/seeds" element={<Private><SeedLibrary /></Private>} />
-          <Route path="/seeds/requests" element={<Private><SeedRequests /></Private>} />
-          <Route path="/seeds/:id" element={<Private><SeedDetail /></Private>} />
-          <Route path="*" element={<div className="page"><h1>Page not found</h1></div>} />
-        </Routes>
+        <Suspense fallback={<div className="page muted">Loading…</div>}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/" element={<Navigate to="/journals" replace />} />
+            <Route path="/journals" element={<Private><Journals /></Private>} />
+            <Route path="/journals/:id" element={<Private><JournalDetail /></Private>} />
+            <Route path="/seeds" element={<Private><SeedLibrary /></Private>} />
+            <Route path="/seeds/requests" element={<Private><SeedRequests /></Private>} />
+            <Route path="/seeds/:id" element={<Private><SeedDetail /></Private>} />
+            <Route path="/gardens" element={<Private><Gardens /></Private>} />
+            <Route path="/gardens/:id" element={<Private><GardenDetail /></Private>} />
+            <Route path="/gardens/:id/identifications" element={<Private><GardenIdentifications /></Private>} />
+            <Route path="/coordinators" element={<Private><CoordinatorApplications /></Private>} />
+            <Route path="/identify" element={<Private><PlantIdentification /></Private>} />
+            <Route path="*" element={<div className="page"><h1>Page not found</h1></div>} />
+          </Routes>
+        </Suspense>
       </main>
     </>
   )

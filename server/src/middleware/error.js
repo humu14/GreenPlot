@@ -28,7 +28,7 @@ const errorHandler = (err, req, res, next) => {
     message = `Duplicate value for ${Object.keys(err.keyValue).join(', ')}`;
   } else if (err.name === 'VersionError' || err.name === 'DocumentNotFoundError') {
     status = 409;
-    message = 'Journal changed. Reload it and try again.';
+    message = 'This item changed. Reload it and try again.';
   } else if (err.name === 'MulterError') {
     status = 400;
   }

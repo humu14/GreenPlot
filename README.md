@@ -1,12 +1,14 @@
 # GreenPlot
 
-GreenPlot is a web app for urban gardeners and rooftop farming communities. Gardeners can track crops throughout the growing season and share seeds with other growers.
+GreenPlot is a web app for urban gardeners and rooftop farming communities. Gardeners can find community plots, track crops, identify plants, and share seeds with other growers.
 
 ## Features
 
 | Feature | What gardeners can do |
 | --- | --- |
 | Crop Journal | Record sowing dates, varieties, and seed sources. Add dated notes and photos, track growth stages, and browse the shared garden feed. Filter journals by garden, crop type, and status. |
+| Garden & Plot Registry | Coordinators register and map gardens, add photos and numbered plots, and track plot availability. Approved gardens appear on the map with available plots and coordinator contact details. |
+| Plant Identification | Upload a photo for likely species, confidence scores, and care notes where available. Review saved results and ask other members of an approved garden to confirm low-confidence identifications. |
 | Seed Library | List seeds to share, search by crop type or availability, request seeds, and track borrowing history. Owners can approve or decline requests, and borrowers can cancel pending requests or record returns. |
 | Gardener accounts | Create an account and sign in to manage journals, listings, and requests. |
 
@@ -17,18 +19,21 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Frontend | React, React Router, Vite, and Axios |
 | Backend | Node.js, Express, and Multer |
 | Database | MongoDB and Mongoose |
+| Map and plant identification | Leaflet with OpenStreetMap tiles, and the Plant.id API |
 
 ## Run locally
 
 You’ll need Node.js 20.19+ or 22.12+, npm, and a MongoDB Atlas cluster or a local MongoDB replica set. Seed stock and request updates use MongoDB transactions.
 
-Use a checkout with the frontend and backend code, available on the [humaira branch](https://github.com/humu14/GreenPlot/tree/humaira). From the repository root, copy the environment template.
+From the repository root, copy the environment template if you are setting up the app for the first time.
 
 ```powershell
 Copy-Item server/.env.example server/.env
 ```
 
 Set `MONGO_URI` in `server/.env` to your MongoDB connection string. The default API port is `1683`, and `CLIENT_URL` is `http://localhost:5173`.
+
+Set `PLANT_ID_API_KEY` in the same file to enable photo identification. Keep the key on the server. [Plant.id API access](https://admin.kindwise.com/public/docs)
 
 In the first terminal, start the backend.
 
@@ -48,6 +53,18 @@ npm run dev
 
 Open [GreenPlot](http://localhost:5173) to register a gardener account. Check the [API health endpoint](http://127.0.0.1:1683/api/health) to confirm the database connection.
 
+## Garden approval and community review
+
+Register the account that will administer the installation. From the `server` folder, run the following command with its email.
+
+```powershell
+npm run promote-admin -- admin@example.com
+```
+
+Sign in as that administrator or reload the app after changing the role. Other users can submit coordinator applications from **Gardens** for an existing or proposed garden. The administrator approves coordinator applications and reviews pending garden registrations.
+
+Members can join an approved garden from its detail page. An identification below 60% confidence, or one with no match, can be shared with a joined garden. Other members can confirm or suggest a species from the garden’s shared identifications page.
+
 ## Project layout
 
 | Path | Contents |
@@ -63,10 +80,13 @@ Open [GreenPlot](http://localhost:5173) to register a gardener account. Check th
 | Area | API routes |
 | --- | --- |
 | Gardener accounts | `/api/auth/register` and `/api/auth/login` |
+| Gardens, plots, and memberships | `/api/gardens` and `/api/gardens/:id/membership` |
+| Coordinator applications | `/api/coordinator-applications` |
+| Plant identification and community confirmation | `/api/identifications` and `/api/identifications/:id/confirmations` |
 | Crop journals and entries | `/api/journals` and `/api/journals/:id/entries` |
 | Seed listings and borrowing history | `/api/seeds` and `/api/seeds/:id/history` |
 | Incoming and outgoing seed requests | `/api/seeds/:id/requests` and `/api/seed-requests` |
 
-Import [the Postman collection](https://github.com/humu14/GreenPlot/blob/humaira/postman/GreenPlot.postman_collection.json) to explore the routes. Run **0. Auth** first to populate the collection’s user IDs. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
+Import [the Postman collection](postman/GreenPlot.postman_collection.json) to explore the Crop Journal and Seed Library routes. Run **0. Auth** first to populate the collection’s user IDs. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
 
-The current API accepts caller-supplied user IDs and is intended for local development. A public deployment requires server-side authentication and authorization.
+The garden registry and plant identification require a signed-in session. The existing Crop Journal and Seed Library APIs accept caller-supplied user IDs and require authentication and authorization before public deployment.

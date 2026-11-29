@@ -101,6 +101,29 @@ textarea { resize: vertical; }
 .btn.ghost.danger:hover { background: var(--danger-soft); }
 .btn.sm { padding: 5px 10px; font-size: 0.85rem; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.garden-map-card { overflow: hidden; }
+.garden-map { height: clamp(250px, 42vw, 440px); isolation: isolate; background: var(--brand-soft); }
+.location-picker { height: 220px; border-radius: 8px; cursor: crosshair; margin-top: 6px; }
+.garden-selection, .module-form { margin-top: 16px; }
+.garden-card { display: grid; gap: 10px; }
+.garden-selection .garden-card { grid-template-columns: minmax(100px, 220px) 1fr; align-items: center; }
+.garden-selection .garden-card > div:only-child { grid-column: 1 / -1; }
+.garden-cover, .garden-gallery img { width: 100%; height: 136px; border-radius: 8px; object-fit: cover; }
+.garden-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.registry-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.plot-fields { border: 1px solid var(--line); border-radius: 8px; }
+.plot-row { display: grid; grid-template-columns: 75px 90px 1fr auto auto; align-items: end; gap: 8px; margin-bottom: 10px; }
+.identification-card { display: grid; grid-template-columns: minmax(130px, 230px) minmax(0, 1fr); overflow: hidden; }
+.identification-card > img { width: 100%; height: 100%; min-height: 160px; max-height: 340px; object-fit: contain; background: var(--brand-soft); }
+.suggestions { list-style: none; padding: 0; margin: 12px 0; }
+.suggestions li + li { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.community-responses { margin: 10px 0; }
+.identification-action { display: grid; gap: 8px; justify-items: start; margin-top: 12px; }
+@media (max-width: 560px) {
+  .plot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .identification-card { grid-template-columns: 1fr; }
+  .identification-card > img { height: 220px; }
+}
 .icon-btn { background: none; border: 0; font-size: 1.6rem; line-height: 1; cursor: pointer; color: var(--muted); }
 
 /* toolbar */

@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
     area: { type: String, trim: true, default: '' },
     role: { type: String, enum: ['gardener', 'coordinator', 'admin'], default: 'gardener' },
     suspended: { type: Boolean, default: false },
+    gardenMemberships: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Garden' }],
   },
   { timestamps: true }
 );

@@ -4,12 +4,13 @@ import { useAuth } from '../auth.jsx'
 import { errMsg } from '../api'
 
 export default function Login() {
-  const { user, login } = useAuth()
+  const { user, loading, login } = useAuth()
   const nav = useNavigate()
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  if (loading) return <div className="page muted">Loading…</div>
   if (user) return <Navigate to="/journals" replace />
 
   const submit = async (e) => {

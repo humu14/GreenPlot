@@ -9,6 +9,9 @@ const authRoutes = require('./routes/authRoutes');
 const journalRoutes = require('./routes/journalRoutes');
 const seedRoutes = require('./routes/seedRoutes');
 const seedRequestRoutes = require('./routes/seedRequestRoutes');
+const gardenRoutes = require('./routes/gardenRoutes');
+const coordinatorRoutes = require('./routes/coordinatorRoutes');
+const identificationRoutes = require('./routes/identificationRoutes');
 const { notFound, errorHandler } = require('./middleware/error');
 
 const app = express();
@@ -26,6 +29,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/journals', journalRoutes);
 app.use('/api/seeds', seedRoutes);
 app.use('/api/seed-requests', seedRequestRoutes);
+app.use('/api/gardens', gardenRoutes);
+app.use('/api/coordinator-applications', coordinatorRoutes);
+app.use('/api/identifications', identificationRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
