@@ -1,75 +1,72 @@
-# GreenPlot – CSE471 Assignment 03 (API)
+# GreenPlot
 
-Humaira Ayesha · 23301683 · Group 10 · Section 01
+GreenPlot is a web app for urban gardeners and rooftop farming communities. Gardeners can track crops throughout the growing season and share seeds with other growers.
 
-MERN implementation of two GreenPlot features:
+## Features
 
-- **Feature 01 – Crop Journal**: journals per crop, dated entries with notes and photos (create, edit, delete).
-- **Feature 02 – Seed Library**: share seeds, search/filter by crop type, request → approve/decline → return, stock and borrowing history.
+| Feature | What gardeners can do |
+| --- | --- |
+| Crop Journal | Record sowing dates, varieties, and seed sources. Add dated notes and photos, track growth stages, and browse the shared garden feed. Filter journals by garden, crop type, and status. |
+| Seed Library | List seeds to share, search by crop type or availability, request seeds, and track borrowing history. Owners can approve or decline requests, and borrowers can cancel pending requests or record returns. |
+| Gardener accounts | Create an account and sign in to manage journals, listings, and requests. |
 
-| Part | Stack | Port |
-|---|---|---|
-| `server/` | Express + Mongoose (MongoDB Atlas, db `greenplot`), multer uploads, no tokens | **1683** |
-| `client/` | React 19 + Vite + React Router, proxies `/api` and `/uploads` to 1683 | 5173 |
-| `postman/` | Postman collection (v2.1) for every endpoint | |
-| `docs/` | Filled assignment document (add Postman screenshots) | |
+## Technology stack
 
-## Run
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, React Router, Vite, and Axios |
+| Backend | Node.js, Express, and Multer |
+| Database | MongoDB and Mongoose |
 
-```bash
-cd server && npm install && npm start     # http://127.0.0.1:1683
-cd client && npm install && npm run dev   # http://localhost:5173
+## Run locally
+
+You’ll need Node.js 20.19+ or 22.12+, npm, and a MongoDB Atlas cluster or a local MongoDB replica set. Seed stock and request updates use MongoDB transactions.
+
+Use a checkout with the frontend and backend code, available on the [humaira branch](https://github.com/humu14/GreenPlot/tree/humaira). From the repository root, copy the environment template.
+
+```powershell
+Copy-Item server/.env.example server/.env
 ```
 
-`server/.env` (not committed, see `.env.example`):
+Set `MONGO_URI` in `server/.env` to your MongoDB connection string. The default API port is `1683`, and `CLIENT_URL` is `http://localhost:5173`.
 
+In the first terminal, start the backend.
+
+```powershell
+cd server
+npm install
+npm start
 ```
-PORT=1683
-MONGO_URI=mongodb+srv://<user>:<password>@crypto.ocpm6zd.mongodb.net/greenplot
-CLIENT_URL=http://localhost:5173
+
+In a second terminal, start the frontend from the repository root.
+
+```powershell
+cd client
+npm install
+npm run dev
 ```
 
-Seed request and stock changes use MongoDB transactions. Use Atlas or a local replica set.
+Open [GreenPlot](http://localhost:5173) to register a gardener account. Check the [API health endpoint](http://127.0.0.1:1683/api/health) to confirm the database connection.
 
-## Postman
+## Project layout
 
-Import `postman/GreenPlot.postman_collection.json`. No token is needed. Run **0. Auth** first; the test
-scripts save `userId`, `userId2`, `journalId`, `entryId`, `seedId` and `requestId` automatically, so the rest
-runs in order. The acting user is sent as a plain id: `owner` when creating, `borrower` when requesting seeds.
-For "Add journal entry", pick an image in the `photos` form field.
-"Decline" and "Cancel" only work on a *pending* request; after "Approve" they return 400 by design.
+| Path | Contents |
+| --- | --- |
+| `client/` | React pages, forms, and API client |
+| `server/` | Express routes, controllers, and MongoDB models |
+| `server/uploads/` | Local storage for journal photos |
+| `postman/` | API collection and collection generator |
+| `docs/` | Project and API reference materials |
 
-Regenerate the collection: `node postman/build-collection.js`.
+## API workflows
 
-## Endpoints
+| Area | API routes |
+| --- | --- |
+| Gardener accounts | `/api/auth/register` and `/api/auth/login` |
+| Crop journals and entries | `/api/journals` and `/api/journals/:id/entries` |
+| Seed listings and borrowing history | `/api/seeds` and `/api/seeds/:id/history` |
+| Incoming and outgoing seed requests | `/api/seeds/:id/requests` and `/api/seed-requests` |
 
-The assignment API uses user IDs from Register/Login and does not verify the caller's identity.
+Import [the Postman collection](https://github.com/humu14/GreenPlot/blob/humaira/postman/GreenPlot.postman_collection.json) to explore the routes. Run **0. Auth** first to populate the collection’s user IDs. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
 
-| Method | URL | Purpose |
-|---|---|---|
-| POST | `/api/auth/register` | Sign up (gardener), returns user |
-| POST | `/api/auth/login` | Log in, returns user |
-| POST | `/api/journals` | Create crop journal; body needs `owner` (JSON or multipart with `coverPhoto`) |
-| GET | `/api/journals?owner=&garden=&cropType=&status=&search=` | List journals (no `owner` = garden feed) |
-| GET | `/api/journals/:id` | Journal with entries. For a private journal, send its `owner` id as a query parameter. |
-| PUT | `/api/journals/:id` | Update journal |
-| DELETE | `/api/journals/:id` | Delete journal + photos |
-| POST | `/api/journals/:id/entries` | Add entry (multipart: `date`, `note`, `stage`, `photos[]`) |
-| PUT | `/api/journals/:id/entries/:entryId` | Edit entry (+ `removePhotos`) |
-| DELETE | `/api/journals/:id/entries/:entryId` | Delete entry |
-| POST | `/api/seeds` | List seeds to share; body needs `owner` |
-| GET | `/api/seeds?search=&cropType=&availableOnly=&owner=` | Browse / filter library |
-| GET | `/api/seeds/crop-types` | Crop types for the filter |
-| GET | `/api/seeds/:id` | Seed listing |
-| PUT | `/api/seeds/:id` | Update listing |
-| DELETE | `/api/seeds/:id` | Delete listing (blocked while seeds are lent out) |
-| POST | `/api/seeds/:id/requests` | Request packets; body needs `borrower` |
-| GET | `/api/seeds/:id/history` | Borrowing history |
-| GET | `/api/seed-requests?owner=<id>` or `?borrower=<id>` `&status=` | Incoming / outgoing requests |
-| PATCH | `/api/seed-requests/:id/approve` | Owner approves (atomic stock decrement) |
-| PATCH | `/api/seed-requests/:id/decline` | Owner declines |
-| PATCH | `/api/seed-requests/:id/cancel` | Borrower cancels pending request |
-| PATCH | `/api/seed-requests/:id/return` | Borrower returns seeds. Optional `returnedQuantity` defaults to the borrowed amount. The total stock adjusts for any difference. |
-
-Note: the spec lists Cloudinary for journal photos; per the assignment ("build these APIs in your back end"),
-photos are stored by the Express server in `server/uploads/`.
+The current API accepts caller-supplied user IDs and is intended for local development. A public deployment requires server-side authentication and authorization.
