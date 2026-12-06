@@ -1,4 +1,5 @@
 node_modules
 .env
+demo-logins.local.json
 uploads/*
 !uploads/.gitkeep
