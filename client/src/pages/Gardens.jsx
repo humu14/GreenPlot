@@ -15,7 +15,7 @@ function GardenCard({ garden }) {
         <p className="small muted">{garden.type}</p>
         <h3><Link to={`/gardens/${garden._id}`}>{garden.name}</Link></h3>
         <p>{garden.address}</p>
-        <p className="muted">{garden.freePlots} free {garden.freePlots === 1 ? 'plot' : 'plots'}</p>
+        <p className="muted">{garden.freePlots} {garden.freePlots === 1 ? 'plot' : 'plots'} open for booking</p>
         <a href={`mailto:${garden.contactEmail}`}>Contact coordinator</a>
       </div>
     </article>
@@ -101,13 +101,14 @@ export function GardenDetail() {
           <div><p className="small muted">{data.type}</p><h1>{data.name}</h1><p>{data.address}</p></div>
           <div className="actions">
             {data.canManage && <button className="btn ghost" onClick={() => setEditing(true)}>Edit garden and plots</button>}
+            {data.status === 'approved' && <Link className="btn ghost" to={`/plot-bookings?garden=${id}`}>Check plot availability</Link>}
             {data.status === 'approved' && !data.isMember && <button className="btn" disabled={busy} onClick={() => act('join')}>Join garden</button>}
             {data.status === 'approved' && data.isMember && <Link className="btn" to={`/gardens/${id}/identifications`}>Shared identifications</Link>}
           </div>
         </div>
         <section className="card pad">
           <div className="registry-row">
-            <strong>{data.freePlots} free {data.freePlots === 1 ? 'plot' : 'plots'}</strong>
+            <strong>{data.freePlots} {data.freePlots === 1 ? 'plot' : 'plots'} open for booking</strong>
             <span className={`badge ${data.status}`}>{data.status}</span>
           </div>
           <dl className="facts"><dt>Total area</dt><dd>{data.totalArea} m²</dd><dt>Water source</dt><dd>{data.waterSource}</dd><dt>Coordinator</dt><dd><a href={`mailto:${data.contactEmail}`}>{data.contactEmail}</a></dd></dl>
@@ -122,7 +123,7 @@ export function GardenDetail() {
         <div className="table-wrap card"><table>
           <thead><tr><th>Plot</th><th>Size</th><th>Sunlight</th><th>Availability</th></tr></thead>
           <tbody>{[...data.plots].sort((a, b) => a.number - b.number).map((plot) => (
-            <tr key={plot.number}><td>{plot.number}</td><td>{plot.size} m²</td><td>{plot.sunlight}</td><td>{plot.available ? 'Free' : 'Unavailable'}</td></tr>
+            <tr key={plot.number}><td>{plot.number}</td><td>{plot.size} m²</td><td>{plot.sunlight}</td><td>{plot.available ? 'Open for booking' : 'Unavailable'}</td></tr>
           ))}</tbody>
         </table></div>
         {editing && <Modal title="Edit garden" onClose={() => setEditing(false)}><GardenForm garden={data} onSaved={() => { setEditing(false); garden.reload() }} /></Modal>}

@@ -128,6 +128,11 @@ textarea { resize: vertical; }
 
 /* toolbar */
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.date-toolbar { align-items: flex-end; }
+.date-toolbar .check { align-self: center; }
+.planting-months { border: 1px solid var(--line); border-radius: 8px; }
+.planting-months > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; }
+.planting-tasks { margin: 0; padding-left: 1.2rem; }
 .grow { flex: 1; min-width: 200px; }
 .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
 .seg button { font: inherit; border: 0; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500; }

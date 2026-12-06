@@ -10,6 +10,8 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Garden & Plot Registry | Coordinators register and map gardens, add photos and numbered plots, and track plot availability. Approved gardens appear on the map with available plots and coordinator contact details. |
 | Plant Identification | Upload a photo for likely species, confidence scores, and care notes where available. Review saved results and ask other members of an approved garden to confirm low-confidence identifications. |
 | Seed Library | List seeds to share, search by crop type or availability, request seeds, and track borrowing history. Owners can approve or decline requests, and borrowers can cancel pending requests or record returns. |
+| Plot Booking & Allocation | Find plots by garden, season dates, size, and sunlight. Request a plot or join its waitlist. Coordinators can review requests, warn gardeners about unattended plots, and release them after the notice period. |
+| Seasonal Planting Calendar | Browse monthly sowing, transplant, and harvest windows. Filter by crops in your journal and estimate transplant and harvest dates from a sowing date. Administrators enter crop schedules. |
 | Gardener accounts | Create an account and sign in to manage journals, listings, and requests. |
 
 ## Technology stack
@@ -65,6 +67,12 @@ Sign in as that administrator or reload the app after changing the role. Other u
 
 Members can join an approved garden from its detail page. An identification below 60% confidence, or one with no match, can be shared with a joined garden. Other members can confirm or suggest a species from the garden’s shared identifications page.
 
+## Plot bookings and planting schedules
+
+Open **Plot Booking** and choose a season start and end date to see which plots are free. When requests overlap, the coordinator handles them in order of arrival. Gardeners can record plot care from **My plot bookings**. After 21 days of inactivity on an active booking, the coordinator can issue an in-app warning. The gardener has seven days to record care before the coordinator can release the plot.
+
+From **Planting Calendar**, an administrator can add a schedule for each crop and growing season, choose its sowing, transplant, and harvest months, and enter the days from sowing to transplant and harvest. Leave transplant fields empty for direct-sown crops. The calendar uses schedules entered in the app.
+
 ## Project layout
 
 | Path | Contents |
@@ -86,6 +94,8 @@ Members can join an approved garden from its detail page. An identification belo
 | Crop journals and entries | `/api/journals` and `/api/journals/:id/entries` |
 | Seed listings and borrowing history | `/api/seeds` and `/api/seeds/:id/history` |
 | Incoming and outgoing seed requests | `/api/seeds/:id/requests` and `/api/seed-requests` |
+| Plot availability, requests, and allocation | `/api/plot-bookings/plots` and `/api/plot-bookings` |
+| Planting schedules and date estimates | `/api/planting-calendar` and `/api/planting-calendar/:id/estimate` |
 
 Import [the Postman collection](postman/GreenPlot.postman_collection.json) and register the owner and borrower under **0. Auth**. Run the matching login request before switching roles so Postman’s cookie jar uses the right account. Use the same host throughout. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
 

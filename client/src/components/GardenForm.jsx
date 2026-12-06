@@ -78,7 +78,7 @@ export default function GardenForm({ garden, onSaved }) {
             <label>Sunlight<select value={plot.sunlight} onChange={(e) => changePlot(index, { sunlight: e.target.value })}>
               {sunlightLevels.map((level) => <option key={level}>{level}</option>)}
             </select></label>
-            <label className="check"><input type="checkbox" checked={plot.available} onChange={(e) => changePlot(index, { available: e.target.checked })} /> Free</label>
+            <label className="check"><input type="checkbox" checked={plot.available} onChange={(e) => changePlot(index, { available: e.target.checked })} /> Open for booking</label>
             <button className="btn ghost sm" type="button" disabled={form.plots.length === 1} onClick={() => setForm((current) => ({ ...current, plots: current.plots.filter((_, row) => row !== index) }))}>Remove</button>
           </div>
         ))}
