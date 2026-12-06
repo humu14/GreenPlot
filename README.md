@@ -55,6 +55,8 @@ npm run dev
 
 Open [GreenPlot](http://localhost:5173) to register a gardener account. Check the [API health endpoint](http://127.0.0.1:1683/api/health) to confirm the database connection.
 
+To populate the configured database with sample records, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, and identification examples. It skips an already installed dataset. Generated garden and crop photos are bundled with the seeder, and sample login credentials are saved to the ignored `server/demo-logins.local.json` file.
+
 ## Garden approval and community review
 
 Register the account that will administer the installation. From the `server` folder, run the following command with its email.

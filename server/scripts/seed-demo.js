@@ -1,0 +1,252 @@
+const { createHash, randomBytes } = require('node:crypto');
+const { constants, copyFile, mkdir, readFile, writeFile } = require('node:fs/promises');
+const path = require('node:path');
+const mongoose = require('mongoose');
+const User = require('../src/models/User');
+const Garden = require('../src/models/Garden');
+const CropJournal = require('../src/models/CropJournal');
+const Seed = require('../src/models/Seed');
+const SeedRequest = require('../src/models/SeedRequest');
+const PlotBooking = require('../src/models/PlotBooking');
+const PlantingSchedule = require('../src/models/PlantingSchedule');
+const PlantIdentification = require('../src/models/PlantIdentification');
+const CoordinatorApplication = require('../src/models/CoordinatorApplication');
+const demo = require('./demo-data');
+
+const serverDir = path.resolve(__dirname, '..');
+const uploads = path.join(serverDir, 'uploads');
+const photoDir = path.join(__dirname, 'demo-photos');
+const credentialsPath = path.join(serverDir, 'demo-logins.local.json');
+require('dotenv').config({ path: path.join(serverDir, '.env'), quiet: true });
+
+const seedId = (type, key) => new mongoose.Types.ObjectId(
+  createHash('sha256').update(`greenplot-demo-v1/${type}/${key}`).digest('hex').slice(0, 24)
+);
+const userId = (key) => seedId('user', key);
+const gardenId = (key) => seedId('garden', key);
+const seedKey = (key) => seedId('seed', key);
+const today = new Date(`${dhakaDate()}T00:00:00Z`);
+const day = (offset) => new Date(today.getTime() + offset * 86400000);
+const names = Object.fromEntries(demo.gardens.map(({ key, name }) => [key, name]));
+
+function dhakaDate() {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+async function credentials() {
+  try {
+    return JSON.parse(await readFile(credentialsPath, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const logins = Object.fromEntries(demo.gardeners.map(([key, name, , role]) => [key, {
+    name, role, email: `${key}@demo.greenplot.test`, password: randomBytes(18).toString('base64url'),
+  }]));
+  try {
+    await writeFile(credentialsPath, JSON.stringify(logins, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    return logins;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    return JSON.parse(await readFile(credentialsPath, 'utf8'));
+  }
+}
+
+async function loadPhotos() {
+  return Object.fromEntries(await Promise.all(['rooftop', 'community', 'tomato', 'chili', 'greens'].map(async (key) => {
+    const file = path.join(photoDir, `${key}.jpg`);
+    const data = await readFile(file);
+    if (data.subarray(0, 3).toString('hex') !== 'ffd8ff' || data.length > 3 * 1024 * 1024) {
+      throw new Error(`Expected a JPEG of up to 3 MB for ${key}`);
+    }
+    return [key, { file, contentType: 'image/jpeg', data }];
+  })));
+}
+
+async function journalPhoto(photos, image, key, slot) {
+  const filename = `greenplot-demo-${key}-${slot}.jpg`;
+  try {
+    await copyFile(photos[image].file, path.join(uploads, filename), constants.COPYFILE_EXCL);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+  return `/uploads/${filename}`;
+}
+
+async function journals(photos) {
+  const cases = [
+    ['nabila', 'dhanmondi', 1, 0, 'active', 'garden', -74],
+    ['nabila', 'dhanmondi', 2, 1, 'active', 'private', -75],
+    ['nabila', 'mohakhali', 3, 2, 'harvested', 'garden', -38],
+    ['farhana', 'dhanmondi', 4, 2, 'active', 'garden', -34],
+    ['imran', 'banani', 1, 0, 'harvested', 'garden', -98],
+    ['sadia', 'mohakhali', 4, 1, 'active', 'garden', -92],
+    ['arman', 'banani', 3, 0, 'active', 'garden', -65],
+    ['meher', 'mirpur', 2, 2, 'harvested', 'garden', -42],
+    ['tahsin', 'mirpur', 5, 1, 'active', 'garden', -78],
+  ];
+  await mkdir(uploads, { recursive: true });
+  return Promise.all(cases.map(async ([owner, garden, plot, cropIndex, status, visibility, sow], index) => {
+    const [cropType, variety, image, first, second] = demo.crops[cropIndex];
+    const key = `journal-${index + 1}`;
+    const [coverPhoto, closeup] = await Promise.all([
+      journalPhoto(photos, image, key, 'cover'),
+      journalPhoto(photos, image, key, 'entry'),
+    ]);
+    return {
+      _id: seedId('journal', key), owner: userId(owner), garden: names[garden], plot: String(plot),
+      cropType, variety, status, visibility, sowingDate: day(sow), coverPhoto,
+      seedSource: cropIndex === 2 ? 'Saved from last season' : 'GreenPlot Seed Library',
+      createdAt: day(sow), updatedAt: day(-2 - index),
+      entries: [
+        { date: day(sow + 2), note: 'Sowed a small batch and labelled the bed with the variety and sowing date.', stage: 'seed' },
+        { date: day(sow + 16), note: first, stage: 'vegetative' },
+        { date: day(-2 - index), note: second, stage: status === 'harvested' ? 'harvest' : cropIndex === 2 ? 'vegetative' : 'fruiting', photos: [closeup] },
+      ],
+    };
+  }));
+}
+
+function seedOffers() {
+  return demo.seeds.map(([key, owner, cropType, variety, stock, unit, growingNotes]) => {
+    const inUse = demo.loans.filter((loan) => loan[1] === key && loan[4] === 'approved')
+      .reduce((total, loan) => total + loan[3], 0);
+    return {
+      _id: seedKey(key), owner: userId(owner), cropType, variety, quantity: stock,
+      available: stock - inUse, unit, harvestYear: today.getUTCFullYear(), growingNotes,
+    };
+  });
+}
+
+function seedLoans() {
+  const owners = Object.fromEntries(demo.seeds.map(([key, owner]) => [key, owner]));
+  return demo.loans.map(([key, seed, borrower, quantity, status, message]) => {
+    const borrowed = status === 'returned';
+    return {
+      _id: seedId('request', key), seed: seedKey(seed), owner: userId(owners[seed]), borrower: userId(borrower),
+      quantity, status, message, createdAt: day(borrowed ? -85 : -8),
+      decidedAt: ['approved', 'declined', 'returned'].includes(status) ? day(borrowed ? -82 : -6) : undefined,
+      returnedAt: borrowed ? day(-16) : undefined, returnedQuantity: borrowed ? quantity : undefined,
+    };
+  });
+}
+
+function bookings() {
+  const cases = [
+    ['nabila', 'dhanmondi', 1, -35, 55, 'approved', -3],
+    ['sadia', 'dhanmondi', 1, 5, 75, 'waitlisted'],
+    ['arman', 'dhanmondi', 1, 11, 80, 'waitlisted'],
+    ['nabila', 'dhanmondi', 2, 9, 75, 'pending'],
+    ['arman', 'dhanmondi', 3, -34, 55, 'approved', -29, true],
+    ['meher', 'mirpur', 2, -27, 70, 'approved', -4],
+    ['sadia', 'mohakhali', 4, -45, 48, 'approved', -2],
+    ['nabila', 'mohakhali', 4, 10, 50, 'waitlisted'],
+    ['meher', 'banani', 2, 10, 60, 'declined'],
+    ['tahsin', 'mohakhali', 6, 12, 40, 'cancelled'],
+    ['arman', 'banani', 3, -95, -15, 'released', -77],
+  ];
+  return cases.map(([gardener, garden, plotNumber, start, end, status, tended, warned], index) => {
+    const released = status === 'released';
+    const approved = status === 'approved' || released;
+    return {
+      _id: seedId('booking', index), gardener: userId(gardener), garden: gardenId(garden), plotNumber,
+      startsOn: day(start), endsOn: day(end), status, createdAt: day(approved ? start - 4 : -8 + index / 2),
+      approvedAt: approved ? day(start - 2) : undefined, lastTendedAt: tended == null ? undefined : day(tended),
+      warnedAt: warned ? day(-4) : released ? day(-52) : undefined,
+      releaseAfter: warned ? day(3) : released ? day(-45) : undefined, releasedAt: released ? day(-42) : undefined,
+    };
+  });
+}
+
+function identifications(photos) {
+  const cases = [
+    ['nabila', 'dhanmondi', 'tomato', 'Solanum lycopersicum', 'Tomato', 0.94, 'Stake tall stems and water at soil level.'],
+    ['nabila', 'mohakhali', 'greens', 'Amaranthus tricolor', 'Red amaranth', 0.56, 'Keep the soil evenly moist as leaves develop.', 'sadia'],
+    ['sadia', 'mohakhali', 'chili', 'Capsicum annuum', 'Chili pepper', 0.58, 'Give the plant a sunny spot and a well-drained container.', 'imran'],
+    ['farhana', 'dhanmondi', 'greens', 'Amaranthus tricolor', 'Red amaranth', 0.54, 'Harvest outer leaves as needed.'],
+    ['arman', 'banani', 'tomato', 'Solanum lycopersicum', 'Tomato', 0.87, 'Check ties as the stem gets thicker.'],
+    ['meher', 'mirpur', 'chili', 'Capsicum annuum', 'Chili pepper', 0.91, 'Water when the upper layer of soil starts to dry.'],
+  ];
+  return cases.map(([owner, garden, image, species, commonName, confidence, care, confirmedBy], index) => ({
+    _id: seedId('identification', index), owner: userId(owner),
+    garden: confidence < 0.6 ? gardenId(garden) : undefined,
+    photo: { contentType: photos[image].contentType, data: photos[image].data },
+    suggestions: [{ species, confidence, commonNames: [commonName], care: [care] }],
+    lowConfidence: confidence < 0.6, createdAt: day(-9 + index),
+    sharedAt: confidence < 0.6 ? day(-8 + index) : undefined,
+    confirmations: confirmedBy ? [{ member: userId(confirmedBy), species }] : [],
+  }));
+}
+
+async function seedDemo() {
+  if (await User.exists({ _id: userId('nabila') })) {
+    console.log('GreenPlot demo records are already installed.');
+    return;
+  }
+  const photos = await loadPhotos();
+  const logins = await credentials();
+  const cropJournals = await journals(photos);
+  const models = [
+    [User, demo.gardeners.map(([key, name, area, role, memberships]) => ({
+      _id: userId(key), name, area, role, gardenMemberships: memberships.map(gardenId),
+      email: logins[key].email, password: logins[key].password,
+    }))],
+    [Garden, demo.gardens.map(({ key, coordinator, image, sizes, ...fields }) => ({
+      ...fields, _id: gardenId(key), coordinator: userId(coordinator),
+      contactEmail: logins[coordinator].email,
+      photos: [{ contentType: photos[image].contentType, data: photos[image].data }],
+      plots: sizes.map((size, index) => ({
+        number: index + 1, size, sunlight: ['full sun', 'full sun', 'partial shade', 'full sun', 'partial shade', 'full shade'][index % 6],
+        available: index !== sizes.length - 1,
+      })),
+    }))],
+    [CropJournal, cropJournals],
+    [Seed, seedOffers()],
+    [SeedRequest, seedLoans()],
+    [PlotBooking, bookings()],
+    [PlantingSchedule, demo.schedules.map(([crop, season, sowMonths, transplantMonths, harvestMonths, transplantDays, harvestDays]) => ({
+      _id: seedId('schedule', `${crop}/${season}`), crop, season, sowMonths, transplantMonths, harvestMonths, transplantDays, harvestDays,
+    }))],
+    [PlantIdentification, identifications(photos)],
+    [CoordinatorApplication, [
+      ['sadia', 'mohakhali', 'pending', 'I coordinate Saturday compost sessions and would like to manage the shared beds.'],
+      ['imran', 'banani', 'approved', 'I manage the terrace water supply and shared keys.'],
+      ['meher', 'mirpur', 'rejected', 'I can volunteer for cleanup days and help look after the seedlings.'],
+    ].map(([applicant, garden, status, note]) => ({
+      _id: seedId('application', applicant), applicant: userId(applicant), garden: gardenId(garden), gardenName: names[garden],
+      note, status, proofUrl: 'https://example.com/',
+    }))],
+  ];
+
+  await Promise.all(models.map(([Model]) => Model.init()));
+  const inserted = await mongoose.connection.transaction(async (session) => {
+    if (await User.exists({ _id: userId('nabila') }).session(session)) return false;
+    for (const [Model, records] of models) await Model.create(records, { session, ordered: true });
+    return true;
+  });
+  if (!inserted) {
+    console.log('GreenPlot demo records are already installed.');
+    return;
+  }
+  console.log(`Seeded ${mongoose.connection.name}: ${models.map(([Model, records]) => `${records.length} ${Model.modelName}`).join(', ')}.`);
+  console.log(`Demo plot slots: ${demo.gardens.reduce((total, garden) => total + garden.sizes.length, 0)}.`);
+  console.log(`Demo credentials saved to ${credentialsPath}`);
+}
+
+async function main() {
+  try {
+    await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
+    await seedDemo();
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+main().catch((error) => {
+  console.error(`Demo seeding failed: ${error.name}${error.code ? ` (${error.code})` : ''}`);
+  if (error.name === 'ValidationError') console.error(error.message);
+  process.exitCode = 1;
+});
