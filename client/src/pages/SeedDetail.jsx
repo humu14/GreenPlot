@@ -31,7 +31,7 @@ export default function SeedDetail() {
     e.preventDefault()
     setReqMsg(null)
     try {
-      await api.post(`/seeds/${id}/requests`, { borrower: user._id, quantity: Number(req.quantity), message: req.message })
+      await api.post(`/seeds/${id}/requests`, { quantity: Number(req.quantity), message: req.message })
       setReqMsg({ ok: true, text: 'Request sent! Track it under Seed Requests.' })
       setReq({ quantity: 1, message: '' })
     } catch (err) {
@@ -82,7 +82,7 @@ export default function SeedDetail() {
 
         {!isOwner && (
           <form className="card pad side" onSubmit={sendRequest}>
-            <h3>Request a packet</h3>
+            <h3>Request seeds</h3>
             {seed.available === 0 ? (
               <p className="muted">Out of stock right now. Check back after the season.</p>
             ) : (

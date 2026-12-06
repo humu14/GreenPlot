@@ -1,21 +1,13 @@
 {
   "info": {
     "name": "GreenPlot API - Humaira Ayesha (23301683)",
-    "description": "CSE471 Assignment 03. Express + MongoDB backend on port 1683.\nNo token needed. Run the \"0. Auth\" folder first: it saves {{userId}} (owner) and {{userId2}} (second gardener).\nFeature 01: Crop Journal. Feature 02: Seed Library.",
+    "description": "CSE471 Assignment 03. Express + MongoDB backend on port 1683.\nRegister both gardeners under \"0. Auth\". Run the matching login request whenever you switch between owner and borrower. Postman sends the current session cookie.\nFeature 01: Crop Journal. Feature 02: Seed Library.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:1683/api"
-    },
-    {
-      "key": "userId",
-      "value": ""
-    },
-    {
-      "key": "userId2",
-      "value": ""
     },
     {
       "key": "journalId",
@@ -47,8 +39,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
-                  "const b = pm.response.json();",
-                  "if (b.user && b.user._id) pm.collectionVariables.set('userId', b.user && b.user._id);"
+                  "const b = pm.response.json();"
                 ]
               }
             }
@@ -83,7 +74,7 @@
                 "register"
               ]
             },
-            "description": "Creates a gardener account and returns the user; its _id is saved as {{userId}}. Returns 409 if the email exists; use Login then."
+            "description": "Creates and signs in the owner. Use Login if this account already exists."
           }
         },
         {
@@ -95,8 +86,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
-                  "const b = pm.response.json();",
-                  "if (b.user && b.user._id) pm.collectionVariables.set('userId', b.user && b.user._id);"
+                  "const b = pm.response.json();"
                 ]
               }
             }
@@ -142,8 +132,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
-                  "const b = pm.response.json();",
-                  "if (b.user && b.user._id) pm.collectionVariables.set('userId2', b.user && b.user._id);"
+                  "const b = pm.response.json();"
                 ]
               }
             }
@@ -189,8 +178,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
-                  "const b = pm.response.json();",
-                  "if (b.user && b.user._id) pm.collectionVariables.set('userId2', b.user && b.user._id);"
+                  "const b = pm.response.json();"
                 ]
               }
             }
@@ -260,7 +248,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"owner\": \"{{userId}}\",\n  \"cropType\": \"Tomato\",\n  \"variety\": \"Roma\",\n  \"sowingDate\": \"2026-09-20\",\n  \"seedSource\": \"GreenPlot seed library\",\n  \"garden\": \"Banani Rooftop Garden\",\n  \"plot\": \"P-3\",\n  \"visibility\": \"garden\"\n}",
+              "raw": "{\n  \"cropType\": \"Tomato\",\n  \"variety\": \"Roma\",\n  \"sowingDate\": \"2026-09-20\",\n  \"seedSource\": \"GreenPlot seed library\",\n  \"garden\": \"Banani Rooftop Garden\",\n  \"plot\": \"P-3\",\n  \"visibility\": \"garden\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -288,7 +276,7 @@
             },
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/journals?owner={{userId}}",
+              "raw": "{{baseUrl}}/journals?mine=true",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -297,8 +285,8 @@
               ],
               "query": [
                 {
-                  "key": "owner",
-                  "value": "{{userId}}"
+                  "key": "mine",
+                  "value": "true"
                 }
               ]
             }
@@ -564,7 +552,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"owner\": \"{{userId}}\",\n  \"cropType\": \"Chili\",\n  \"variety\": \"Bombay Morich\",\n  \"quantity\": 10,\n  \"unit\": \"packet\",\n  \"harvestYear\": 2026,\n  \"growingNotes\": \"Full sun, water sparingly.\"\n}",
+              "raw": "{\n  \"cropType\": \"Chili\",\n  \"variety\": \"Bombay Morich\",\n  \"quantity\": 10,\n  \"unit\": \"packet\",\n  \"harvestYear\": 2026,\n  \"growingNotes\": \"Full sun, water sparingly.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -717,7 +705,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"borrower\": \"{{userId2}}\",\n  \"quantity\": 2,\n  \"message\": \"For my rooftop pots this winter\"\n}",
+              "raw": "{\n  \"quantity\": 2,\n  \"message\": \"For my rooftop pots this winter\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -746,7 +734,7 @@
             },
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/seed-requests?owner={{userId}}&status=pending",
+              "raw": "{{baseUrl}}/seed-requests?type=incoming&status=pending",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -755,8 +743,8 @@
               ],
               "query": [
                 {
-                  "key": "owner",
-                  "value": "{{userId}}"
+                  "key": "type",
+                  "value": "incoming"
                 },
                 {
                   "key": "status",
@@ -775,7 +763,7 @@
             },
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/seed-requests?borrower={{userId2}}",
+              "raw": "{{baseUrl}}/seed-requests?type=outgoing",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -784,8 +772,8 @@
               ],
               "query": [
                 {
-                  "key": "borrower",
-                  "value": "{{userId2}}"
+                  "key": "type",
+                  "value": "outgoing"
                 }
               ]
             }

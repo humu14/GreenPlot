@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import api, { errMsg, toInputDate } from '../api'
-import { useAuth } from '../auth.jsx'
 
 // Create (journal = null) or edit an existing crop journal
 export default function JournalForm({ journal, onSaved }) {
-  const { user } = useAuth()
   const [form, setForm] = useState({
     cropType: journal?.cropType || '',
     variety: journal?.variety || '',
@@ -27,7 +25,6 @@ export default function JournalForm({ journal, onSaved }) {
     try {
       const fd = new FormData()
       Object.entries(form).forEach(([k, v]) => fd.append(k, v))
-      if (!journal) fd.append('owner', user._id)
       if (cover) fd.append('coverPhoto', cover)
       const res = journal ? await api.put(`/journals/${journal._id}`, fd) : await api.post('/journals', fd)
       onSaved(res.data)
@@ -57,7 +54,7 @@ export default function JournalForm({ journal, onSaved }) {
       <label>
         Who can view
         <select value={form.visibility} onChange={set('visibility')}>
-          <option value="garden">Garden members</option>
+          <option value="garden">Shared garden feed</option>
           <option value="private">Only me</option>
         </select>
       </label>

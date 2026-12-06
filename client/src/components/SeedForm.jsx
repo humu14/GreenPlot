@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import api, { errMsg } from '../api'
-import { useAuth } from '../auth.jsx'
 
 export default function SeedForm({ seed, onSaved }) {
-  const { user } = useAuth()
   const [form, setForm] = useState({
     cropType: seed?.cropType || '',
     variety: seed?.variety || '',
-    quantity: Math.max(1, seed?.quantity ?? 1),
+    quantity: seed?.quantity ?? 1,
     unit: seed?.unit || 'packet',
     harvestYear: seed?.harvestYear || new Date().getFullYear(),
     growingNotes: seed?.growingNotes || '',
@@ -22,7 +20,7 @@ export default function SeedForm({ seed, onSaved }) {
     setError('')
     try {
       const body = { ...form, quantity: Number(form.quantity), harvestYear: Number(form.harvestYear) }
-      const res = seed ? await api.put(`/seeds/${seed._id}`, body) : await api.post('/seeds', { ...body, owner: user._id })
+      const res = seed ? await api.put(`/seeds/${seed._id}`, body) : await api.post('/seeds', body)
       onSaved(res.data)
     } catch (err) {
       setError(errMsg(err))
@@ -35,7 +33,7 @@ export default function SeedForm({ seed, onSaved }) {
       {error && <div className="alert span-2">{error}</div>}
       <label>Crop type *<input required value={form.cropType} onChange={set('cropType')} placeholder="Chili" /></label>
       <label>Variety *<input required value={form.variety} onChange={set('variety')} placeholder="Bombay Morich" /></label>
-      <label>Quantity *<input type="number" min="1" required value={form.quantity} onChange={set('quantity')} /></label>
+      <label>Quantity *<input type="number" min={seed ? seed.quantity - seed.available : 1} required value={form.quantity} onChange={set('quantity')} /></label>
       <label>
         Unit
         <select value={form.unit} onChange={set('unit')}>

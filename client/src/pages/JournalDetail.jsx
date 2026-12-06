@@ -90,8 +90,8 @@ export default function JournalDetail() {
   const [lightbox, setLightbox] = useState(null)
 
   const load = useCallback(() => {
-    api.get(`/journals/${id}`, { params: { owner: user._id } }).then((r) => setJournal(r.data)).catch((e) => setError(errMsg(e)))
-  }, [id, user._id])
+    api.get(`/journals/${id}`).then((r) => setJournal(r.data)).catch((e) => setError(errMsg(e)))
+  }, [id])
   useEffect(load, [load])
 
   if (error) return <div className="page"><div className="alert">{error}</div><Link to="/journals">← Back</Link></div>

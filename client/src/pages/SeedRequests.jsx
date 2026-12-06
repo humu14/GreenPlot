@@ -19,7 +19,7 @@ export default function SeedRequests() {
     api
       .get('/seed-requests', {
         signal: request.signal,
-        params: { [type === 'incoming' ? 'owner' : 'borrower']: user._id, ...(status && { status }) },
+        params: { type, ...(status && { status }) },
       })
       .then((r) => {
         setResult({ scope, rows: r.data })
@@ -31,7 +31,7 @@ export default function SeedRequests() {
         setResult({ scope, rows: [] })
       })
     return () => request.abort()
-  }, [scope, type, status, user._id])
+  }, [scope, type, status])
 
   const act = async (id, action, body) => {
     if (busy) return
