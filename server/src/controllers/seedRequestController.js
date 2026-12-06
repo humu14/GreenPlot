@@ -1,7 +1,7 @@
 const Seed = require('../models/Seed');
 const SeedRequest = require('../models/SeedRequest');
 const { HttpError, asyncHandler } = require('../middleware/error');
-const { requireUser } = require('../middleware/user');
+const { requireOwnFilter } = require('../middleware/user');
 
 const POPULATE = [
   { path: 'seed', select: 'cropType variety unit available' },
@@ -9,28 +9,35 @@ const POPULATE = [
   { path: 'borrower', select: 'name area' },
 ];
 
-const transition = async (id, from, changes, session) => {
+const ensureParticipant = (request, role, userId) => {
+  if (!request) throw new HttpError(404, 'Seed request not found');
+  if (!request[role].equals(userId)) throw new HttpError(403, `Only the ${role} can perform this action`);
+};
+
+const transition = async (id, role, userId, changes, session) => {
   const request = await SeedRequest.findOneAndUpdate(
-    { _id: id, status: from },
+    { _id: id, [role]: userId, status: 'pending' },
     { $set: changes },
     { new: true, session }
   );
   if (request) return request;
 
   const current = await SeedRequest.findById(id).session(session ?? null);
-  if (!current) throw new HttpError(404, 'Seed request not found');
+  ensureParticipant(current, role, userId);
   throw new HttpError(400, `Request is already ${current.status}`);
 };
 
-// GET /api/seed-requests?owner=<userId>  (incoming)  or  ?borrower=<userId>  (outgoing)  &status=
+// GET /api/seed-requests?type=incoming|outgoing&status=
 const listRequests = asyncHandler(async (req, res) => {
-  const { owner, borrower, status } = req.query;
-  if (!owner && !borrower) throw new HttpError(400, 'Provide owner (incoming) or borrower (outgoing) user id');
+  const { owner, borrower, type = owner ? 'incoming' : 'outgoing', status } = req.query;
+  requireOwnFilter(owner, req.user);
+  requireOwnFilter(borrower, req.user);
+  if (!['incoming', 'outgoing'].includes(type)) throw new HttpError(400, 'type must be incoming or outgoing');
 
-  const filter = {};
-  if (owner) filter.owner = (await requireUser(owner, 'owner'))._id;
-  if (borrower) filter.borrower = (await requireUser(borrower, 'borrower'))._id;
-  if (status) filter.status = status;
+  const filter = { [type === 'incoming' ? 'owner' : 'borrower']: req.user._id };
+  if (owner) filter.owner = req.user._id;
+  if (borrower) filter.borrower = req.user._id;
+  if (typeof status === 'string' && status) filter.status = status;
 
   const requests = await SeedRequest.find(filter).populate(POPULATE).sort({ createdAt: -1 });
   res.json(requests);
@@ -39,7 +46,7 @@ const listRequests = asyncHandler(async (req, res) => {
 // PATCH /api/seed-requests/:id/approve   (seed owner)
 const approveRequest = asyncHandler(async (req, res) => {
   const r = await Seed.db.transaction(async (session) => {
-    const request = await transition(req.params.id, 'pending', { status: 'approved', decidedAt: new Date() }, session);
+    const request = await transition(req.params.id, 'owner', req.user._id, { status: 'approved', decidedAt: new Date() }, session);
     const result = await Seed.updateOne(
       { _id: request.seed, available: { $gte: request.quantity } },
       { $inc: { available: -request.quantity } },
@@ -54,13 +61,13 @@ const approveRequest = asyncHandler(async (req, res) => {
 
 // PATCH /api/seed-requests/:id/decline   (seed owner)
 const declineRequest = asyncHandler(async (req, res) => {
-  const r = await transition(req.params.id, 'pending', { status: 'declined', decidedAt: new Date() });
+  const r = await transition(req.params.id, 'owner', req.user._id, { status: 'declined', decidedAt: new Date() });
   res.json(await r.populate(POPULATE));
 });
 
 // PATCH /api/seed-requests/:id/cancel   (borrower, while pending)
 const cancelRequest = asyncHandler(async (req, res) => {
-  const r = await transition(req.params.id, 'pending', { status: 'cancelled' });
+  const r = await transition(req.params.id, 'borrower', req.user._id, { status: 'cancelled' });
   res.json(await r.populate(POPULATE));
 });
 
@@ -68,7 +75,7 @@ const cancelRequest = asyncHandler(async (req, res) => {
 const returnSeeds = asyncHandler(async (req, res) => {
   const r = await Seed.db.transaction(async (session) => {
     const request = await SeedRequest.findById(req.params.id).session(session);
-    if (!request) throw new HttpError(404, 'Seed request not found');
+    ensureParticipant(request, 'borrower', req.user._id);
     if (request.status !== 'approved') throw new HttpError(400, 'Only approved (borrowed) seeds can be returned');
 
     const { returnedQuantity = request.quantity } = req.body ?? {};

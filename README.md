@@ -87,6 +87,6 @@ Members can join an approved garden from its detail page. An identification belo
 | Seed listings and borrowing history | `/api/seeds` and `/api/seeds/:id/history` |
 | Incoming and outgoing seed requests | `/api/seeds/:id/requests` and `/api/seed-requests` |
 
-Import [the Postman collection](postman/GreenPlot.postman_collection.json) to explore the Crop Journal and Seed Library routes. Run **0. Auth** first to populate the collection’s user IDs. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
+Import [the Postman collection](postman/GreenPlot.postman_collection.json) and register the owner and borrower under **0. Auth**. Run the matching login request before switching roles so Postman’s cookie jar uses the right account. Use the same host throughout. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
 
-The garden registry and plant identification require a signed-in session. The existing Crop Journal and Seed Library APIs accept caller-supplied user IDs and require authentication and authorization before public deployment.
+Crop Journal and Seed Library use GreenPlot’s session cookie. Use `mine=true` to list your own journals or seeds and `type=incoming` or `type=outgoing` to list your seed requests. Journal photos follow the journal’s visibility. A garden-feed journal is visible to signed-in gardeners, and a private journal is visible to its owner.

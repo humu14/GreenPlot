@@ -42,13 +42,13 @@ const collection = {
     name: 'GreenPlot API - Humaira Ayesha (23301683)',
     description:
       'CSE471 Assignment 03. Express + MongoDB backend on port 1683.\n' +
-      'No token needed. Run the "0. Auth" folder first: it saves {{userId}} (owner) and {{userId2}} (second gardener).\n' +
+      'Register both gardeners under "0. Auth". Run the matching login request whenever you switch between owner and borrower. Postman sends the current session cookie.\n' +
       'Feature 01: Crop Journal. Feature 02: Seed Library.',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
   variable: [
     { key: 'baseUrl', value: 'http://127.0.0.1:1683/api' },
-    ...['userId', 'userId2', 'journalId', 'entryId', 'seedId', 'requestId'].map((key) => ({ key, value: '' })),
+    ...['journalId', 'entryId', 'seedId', 'requestId'].map((key) => ({ key, value: '' })),
   ],
   item: [
     {
@@ -56,20 +56,20 @@ const collection = {
       item: [
         req('Register gardener (owner)', 'POST', '/auth/register', {
           body: { name: 'Humaira Ayesha', email: 'humaira@greenplot.test', password: 'garden123', area: 'Mohakhali, Dhaka' },
-          tests: save([['userId', 'b.user && b.user._id']]),
-          desc: 'Creates a gardener account and returns the user; its _id is saved as {{userId}}. Returns 409 if the email exists; use Login then.',
+          tests: save([]),
+          desc: 'Creates and signs in the owner. Use Login if this account already exists.',
         }),
         req('Login gardener (owner)', 'POST', '/auth/login', {
           body: { email: 'humaira@greenplot.test', password: 'garden123' },
-          tests: save([['userId', 'b.user && b.user._id']]),
+          tests: save([]),
         }),
         req('Register second gardener (borrower)', 'POST', '/auth/register', {
           body: { name: 'Second Gardener', email: 'gardener2@greenplot.test', password: 'garden123', area: 'Banani, Dhaka' },
-          tests: save([['userId2', 'b.user && b.user._id']]),
+          tests: save([]),
         }),
         req('Login second gardener', 'POST', '/auth/login', {
           body: { email: 'gardener2@greenplot.test', password: 'garden123' },
-          tests: save([['userId2', 'b.user && b.user._id']]),
+          tests: save([]),
         }),
       ],
     },
@@ -78,7 +78,6 @@ const collection = {
       item: [
         req('Create crop journal', 'POST', '/journals', {
           body: {
-            owner: '{{userId}}',
             cropType: 'Tomato',
             variety: 'Roma',
             sowingDate: '2026-09-20',
@@ -90,7 +89,7 @@ const collection = {
           tests: save([['journalId', 'b._id']]),
           desc: 'JSON body, or multipart form-data with an optional "coverPhoto" file.',
         }),
-        req('List my crop journals', 'GET', '/journals', { query: [{ key: 'owner', value: '{{userId}}' }] }),
+        req('List my crop journals', 'GET', '/journals', { query: [{ key: 'mine', value: 'true' }] }),
         req('List garden journals (filter)', 'GET', '/journals', {
           query: [
             { key: 'garden', value: 'Banani Rooftop Garden' },
@@ -116,7 +115,7 @@ const collection = {
       name: 'Feature 02 - Seed Library',
       item: [
         req('List seeds to share', 'POST', '/seeds', {
-          body: { owner: '{{userId}}', cropType: 'Chili', variety: 'Bombay Morich', quantity: 10, unit: 'packet', harvestYear: 2026, growingNotes: 'Full sun, water sparingly.' },
+          body: { cropType: 'Chili', variety: 'Bombay Morich', quantity: 10, unit: 'packet', harvestYear: 2026, growingNotes: 'Full sun, water sparingly.' },
           tests: save([['seedId', 'b._id']]),
         }),
         req('Browse seed library (search + filter)', 'GET', '/seeds', {
@@ -130,16 +129,16 @@ const collection = {
         req('Get seed by id', 'GET', '/seeds/{{seedId}}'),
         req('Update seed listing', 'PUT', '/seeds/{{seedId}}', { body: { quantity: 12, growingNotes: 'Full sun. Germinates in 7-10 days.' } }),
         req('Request seed packets (borrower)', 'POST', '/seeds/{{seedId}}/requests', {
-          body: { borrower: '{{userId2}}', quantity: 2, message: 'For my rooftop pots this winter' },
+          body: { quantity: 2, message: 'For my rooftop pots this winter' },
           tests: save([['requestId', 'b._id']]),
         }),
         req('Incoming requests (owner)', 'GET', '/seed-requests', {
           query: [
-            { key: 'owner', value: '{{userId}}' },
+            { key: 'type', value: 'incoming' },
             { key: 'status', value: 'pending' },
           ],
         }),
-        req('My borrow requests (borrower)', 'GET', '/seed-requests', { query: [{ key: 'borrower', value: '{{userId2}}' }] }),
+        req('My borrow requests (borrower)', 'GET', '/seed-requests', { query: [{ key: 'type', value: 'outgoing' }] }),
         req('Approve request (owner)', 'PATCH', '/seed-requests/{{requestId}}/approve'),
         req('Decline request (owner)', 'PATCH', '/seed-requests/{{requestId}}/decline', {
           desc: 'Only works on a pending request. To test it, send a new request and decline it instead of approving.',

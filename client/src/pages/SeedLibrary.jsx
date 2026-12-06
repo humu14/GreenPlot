@@ -23,9 +23,7 @@ export default function SeedLibrary() {
     const request = new AbortController()
     const t = setTimeout(() => {
       setLoading(true)
-      const { mine, ...rest } = filters
-      const params = Object.fromEntries(Object.entries(rest).filter(([, v]) => v))
-      if (mine) params.owner = user._id
+      const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
       api
         .get('/seeds', { params, signal: request.signal })
         .then((r) => {
@@ -39,7 +37,7 @@ export default function SeedLibrary() {
       clearTimeout(t)
       request.abort()
     }
-  }, [filters, user._id])
+  }, [filters])
 
   const toggle = (k) => setFilters({ ...filters, [k]: filters[k] ? '' : 'true' })
 

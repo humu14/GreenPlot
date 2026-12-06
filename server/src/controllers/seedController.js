@@ -1,7 +1,7 @@
 const Seed = require('../models/Seed');
 const SeedRequest = require('../models/SeedRequest');
 const { HttpError, asyncHandler } = require('../middleware/error');
-const { requireUser } = require('../middleware/user');
+const { requireOwnFilter } = require('../middleware/user');
 const { escapeRegex } = require('./journalController');
 
 const SEED_FIELDS = ['cropType', 'variety', 'quantity', 'unit', 'harvestYear', 'growingNotes'];
@@ -21,13 +21,18 @@ const loadSeed = async (id, session) => {
   return seed;
 };
 
-// GET /api/seeds?search=&cropType=&availableOnly=true&owner=
+const ensureOwner = (seed, user) => {
+  if (!seed.owner?._id.equals(user._id)) throw new HttpError(403, 'Only the owner can manage this listing');
+};
+
+// GET /api/seeds?search=&cropType=&availableOnly=true&mine=true
 const listSeeds = asyncHandler(async (req, res) => {
-  const { search, cropType, availableOnly, owner } = req.query;
+  const { search, cropType, availableOnly, mine, owner } = req.query;
   const filter = {};
   if (cropType) filter.cropType = new RegExp(`^${escapeRegex(cropType)}$`, 'i');
   if (availableOnly === 'true') filter.available = { $gt: 0 };
-  if (owner) filter.owner = (await requireUser(owner, 'owner'))._id;
+  requireOwnFilter(owner, req.user);
+  if (mine === 'true' || owner) filter.owner = req.user._id;
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
     filter.$or = [{ cropType: rx }, { variety: rx }, { growingNotes: rx }];
@@ -60,9 +65,11 @@ const getSeed = asyncHandler(async (req, res) => {
 const getSeedHistory = asyncHandler(async (req, res) => {
   const seed = await loadSeed(req.params.id);
 
-  const history = await SeedRequest.find({ seed: seed._id, status: { $in: ['approved', 'returned'] } })
+  const historyQuery = SeedRequest.find({ seed: seed._id, status: { $in: ['approved', 'returned'] } })
     .populate('borrower', 'name area')
     .sort({ createdAt: -1 });
+  if (!seed.owner?._id.equals(req.user._id)) historyQuery.select('-message');
+  const history = await historyQuery;
 
   res.json({
     seed: { _id: seed._id, cropType: seed.cropType, variety: seed.variety, quantity: seed.quantity, available: seed.available },
@@ -75,8 +82,7 @@ const getSeedHistory = asyncHandler(async (req, res) => {
 // POST /api/seeds
 const createSeed = asyncHandler(async (req, res) => {
   const body = req.body ?? {};
-  const owner = await requireUser(body.owner, 'owner');
-  const seed = await Seed.create({ ...pick(body, SEED_FIELDS), quantity: positiveQuantity(body.quantity), owner: owner._id });
+  const seed = await Seed.create({ ...pick(body, SEED_FIELDS), quantity: positiveQuantity(body.quantity), owner: req.user._id });
   res.status(201).json(await seed.populate('owner', 'name area'));
 });
 
@@ -85,8 +91,9 @@ const updateSeed = asyncHandler(async (req, res) => {
   const data = pick(req.body ?? {}, SEED_FIELDS);
   const seed = await Seed.db.transaction(async (session) => {
     const listing = await loadSeed(req.params.id, session);
+    ensureOwner(listing, req.user);
     if (data.quantity !== undefined) {
-      const quantity = positiveQuantity(data.quantity);
+      const quantity = data.quantity === 0 || data.quantity === '0' ? 0 : positiveQuantity(data.quantity);
       const loans = await SeedRequest.find({ seed: listing._id, status: 'approved' }).session(session).select('quantity');
       const lentOut = loans.reduce((total, loan) => total + loan.quantity, 0);
       if (quantity < lentOut) {
@@ -104,8 +111,9 @@ const updateSeed = asyncHandler(async (req, res) => {
 // DELETE /api/seeds/:id
 const deleteSeed = asyncHandler(async (req, res) => {
   const id = await Seed.db.transaction(async (session) => {
-    const seed = await Seed.findByIdAndDelete(req.params.id, { session });
-    if (!seed) throw new HttpError(404, 'Seed listing not found');
+    const seed = await loadSeed(req.params.id, session);
+    ensureOwner(seed, req.user);
+    await seed.deleteOne({ session });
 
     const outstanding = await SeedRequest.exists({ seed: seed._id, status: 'approved' }).session(session);
     if (outstanding) throw new HttpError(400, 'Cannot delete: some seeds are still lent out');
@@ -116,26 +124,26 @@ const deleteSeed = asyncHandler(async (req, res) => {
   res.json({ message: 'Seed listing deleted', id });
 });
 
-// POST /api/seeds/:id/requests   body: { borrower, quantity, message }
+// POST /api/seeds/:id/requests   body: { quantity, message }
 const requestSeed = asyncHandler(async (req, res) => {
   const body = req.body ?? {};
-  const borrower = await requireUser(body.borrower, 'borrower');
+  const borrower = req.user._id;
   const quantity = positiveQuantity(body.quantity === undefined ? 1 : body.quantity);
 
   const request = await Seed.db.transaction(async (session) => {
     // A write to the listing serializes request creation with deletion and other requests.
     const seed = await Seed.findByIdAndUpdate(req.params.id, { $inc: { __v: 1 } }, { session, timestamps: false });
     if (!seed) throw new HttpError(404, 'Seed listing not found');
-    if (seed.owner.equals(borrower._id)) throw new HttpError(400, 'You cannot request your own seeds');
+    if (seed.owner.equals(borrower)) throw new HttpError(400, 'You cannot request your own seeds');
     if (quantity > seed.available) throw new HttpError(400, `Only ${seed.available} ${seed.unit}(s) available`);
 
-    const dup = await SeedRequest.exists({ seed: seed._id, borrower: borrower._id, status: 'pending' }).session(session);
+    const dup = await SeedRequest.exists({ seed: seed._id, borrower, status: 'pending' }).session(session);
     if (dup) throw new HttpError(409, 'You already have a pending request for this seed');
 
     return new SeedRequest({
       seed: seed._id,
       owner: seed.owner,
-      borrower: borrower._id,
+      borrower,
       quantity,
       message: body.message,
     }).save({ session });

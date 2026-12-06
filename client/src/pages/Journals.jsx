@@ -3,11 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import api, { errMsg, fmtDate } from '../api'
 import Modal from '../components/Modal.jsx'
 import JournalForm from '../components/JournalForm.jsx'
-import { useAuth } from '../auth.jsx'
 
 export default function Journals() {
   const nav = useNavigate()
-  const { user } = useAuth()
   const [journals, setJournals] = useState([])
   const [filters, setFilters] = useState({ mine: 'true', search: '', garden: '', cropType: '', status: '' })
   const [loading, setLoading] = useState(true)
@@ -18,9 +16,7 @@ export default function Journals() {
     const request = new AbortController()
     const t = setTimeout(() => {
       setLoading(true)
-      const { mine, ...rest } = filters
-      const params = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value))
-      if (mine) params.owner = user._id
+      const params = Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value))
       api
         .get('/journals', { params, signal: request.signal })
         .then((r) => {
@@ -34,7 +30,7 @@ export default function Journals() {
       clearTimeout(t)
       request.abort()
     }
-  }, [filters, user._id])
+  }, [filters])
 
   return (
     <div className="page">
