@@ -1,7 +1,9 @@
 const Garden = require('../models/Garden');
 const User = require('../models/User');
+const PlotBooking = require('../models/PlotBooking');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { readPhoto, sendPhoto } = require('../middleware/modulePhotos');
+const { today } = require('../middleware/dates');
 
 const manages = (garden, user) => user.role === 'admin' || (
   user.role === 'coordinator' && (garden.coordinator.equals(user._id)
@@ -20,8 +22,8 @@ const view = (garden, user) => {
   };
 };
 
-async function loadGarden(id, user, includePhotos = false) {
-  const query = Garden.findById(id);
+async function loadGarden(id, user, includePhotos = false, session = null) {
+  const query = Garden.findById(id).session(session);
   if (!includePhotos) query.select('-photos.data');
   const garden = await query;
   if (!garden || (garden.status !== 'approved' && !manages(garden, user))) throw new HttpError(404, 'Garden not found');
@@ -78,12 +80,24 @@ const create = asyncHandler(async (req, res) => {
 });
 
 const update = asyncHandler(async (req, res) => {
-  const garden = await loadGarden(req.params.id, req.user, true);
-  if (!manages(garden, req.user)) throw new HttpError(403, 'Only this garden’s coordinators can edit it');
-  Object.assign(garden, gardenInput(req));
-  if (req.files?.length) garden.photos = req.files.map(readPhoto);
-  if (garden.status === 'rejected') garden.status = 'pending';
-  await garden.save();
+  const input = gardenInput(req);
+  const photos = req.files?.length && req.files.map(readPhoto);
+  const garden = await Garden.db.transaction(async (session) => {
+    const record = await loadGarden(req.params.id, req.user, true, session);
+    if (!manages(record, req.user)) throw new HttpError(403, 'Only this garden’s coordinators can edit it');
+    const removed = record.plots.filter(({ number }) => !input.plots.some((plot) => plot.number === number));
+    if (removed.length && await PlotBooking.exists({
+      garden: record._id, plotNumber: { $in: removed.map(({ number }) => number) },
+      status: { $in: ['pending', 'waitlisted', 'approved'] }, endsOn: { $gte: today() },
+    }).session(session)) {
+      throw new HttpError(409, 'Cancel or decline outstanding bookings before removing their plots');
+    }
+    Object.assign(record, input);
+    if (photos) record.photos = photos;
+    if (record.status === 'rejected') record.status = 'pending';
+    await record.save();
+    return record;
+  });
   res.json(view(garden, req.user));
 });
 
@@ -112,4 +126,4 @@ const photo = asyncHandler(async (req, res) => {
   sendPhoto(res, sameVersion.photos[0]);
 });
 
-module.exports = { list, get, create, update, review, join, photo, memberGarden };
+module.exports = { list, get, create, update, review, join, photo, memberGarden, manages };

@@ -36,6 +36,7 @@ const schema = new mongoose.Schema({
     },
   },
   photos: [photo],
+  bookingRevision: { type: Number, default: 0, select: false },
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
 }, { timestamps: true, optimisticConcurrency: true });
 

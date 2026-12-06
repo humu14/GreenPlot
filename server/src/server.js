@@ -11,6 +11,8 @@ const seedRequestRoutes = require('./routes/seedRequestRoutes');
 const gardenRoutes = require('./routes/gardenRoutes');
 const coordinatorRoutes = require('./routes/coordinatorRoutes');
 const identificationRoutes = require('./routes/identificationRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
+const plantingRoutes = require('./routes/plantingRoutes');
 const { notFound, errorHandler } = require('./middleware/error');
 
 const app = express();
@@ -30,6 +32,8 @@ app.use('/api/seed-requests', seedRequestRoutes);
 app.use('/api/gardens', gardenRoutes);
 app.use('/api/coordinator-applications', coordinatorRoutes);
 app.use('/api/identifications', identificationRoutes);
+app.use('/api/plot-bookings', bookingRoutes);
+app.use('/api/planting-calendar', plantingRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

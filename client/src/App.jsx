@@ -13,6 +13,8 @@ import PlantIdentification, { GardenIdentifications } from './pages/PlantIdentif
 
 const Gardens = lazy(() => import('./pages/Gardens.jsx'))
 const GardenDetail = lazy(() => import('./pages/Gardens.jsx').then(({ GardenDetail }) => ({ default: GardenDetail })))
+const PlotBookings = lazy(() => import('./pages/PlotBookings.jsx'))
+const PlantingCalendar = lazy(() => import('./pages/PlantingCalendar.jsx'))
 
 function Private({ children }) {
   const { user, loading } = useAuth()
@@ -36,6 +38,8 @@ function Nav() {
             <NavLink to="/journals">Crop Journal</NavLink>
             <NavLink to="/seeds" end>Seed Library</NavLink>
             <NavLink to="/seeds/requests">Seed Requests</NavLink>
+            <NavLink to="/plot-bookings">Plot Booking</NavLink>
+            <NavLink to="/planting-calendar">Planting Calendar</NavLink>
           </nav>
         )}
         <div className="spacer" />
@@ -87,6 +91,8 @@ export default function App() {
             <Route path="/gardens/:id" element={<Private><GardenDetail /></Private>} />
             <Route path="/gardens/:id/identifications" element={<Private><GardenIdentifications /></Private>} />
             <Route path="/coordinators" element={<Private><CoordinatorApplications /></Private>} />
+            <Route path="/plot-bookings" element={<Private><PlotBookings /></Private>} />
+            <Route path="/planting-calendar" element={<Private><PlantingCalendar /></Private>} />
             <Route path="/identify" element={<Private><PlantIdentification /></Private>} />
             <Route path="*" element={<div className="page"><h1>Page not found</h1></div>} />
           </Routes>
