@@ -4,17 +4,19 @@ const PlotBooking = require('../models/PlotBooking');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { readPhoto, sendPhoto } = require('../middleware/modulePhotos');
 const { today } = require('../middleware/dates');
+const { areaKey, coordinatorAreaKeys, coordinatorGardenScopes, readArea } = require('../services/gardenArea');
 
 const manages = (garden, user) => user.role === 'admin' || (
   user.role === 'coordinator' && (garden.coordinator.equals(user._id)
-    || garden.additionalCoordinators.some((id) => id.equals(user._id)))
+    || garden.additionalCoordinators.some((id) => id.equals(user._id))
+    || coordinatorAreaKeys(user).includes(garden.areaKey))
 );
 const isMember = (garden, user) => manages(garden, user) || user.gardenMemberships.some((id) => id.equals(garden._id));
 
 const view = (garden, user) => {
-  const { _id, name, type, address, totalArea, waterSource, rules, latitude, longitude, contactEmail, plots, photos, status } = garden;
+  const { _id, name, type, address, area, totalArea, waterSource, rules, latitude, longitude, contactEmail, visitInstructions, plots, photos, status } = garden;
   return {
-    _id, name, type, address, totalArea, waterSource, rules, latitude, longitude, contactEmail, plots, status,
+    _id, name, type, address, area, totalArea, waterSource, rules, latitude, longitude, contactEmail, visitInstructions, plots, status,
     freePlots: plots.filter((plot) => plot.available).length,
     photos: photos.map((photo) => `/api/gardens/${_id}/photos/${photo._id}`),
     canManage: manages(garden, user),
@@ -31,7 +33,7 @@ async function loadGarden(id, user, includePhotos = false, session = null) {
 }
 
 async function memberGarden(id, user) {
-  const garden = await Garden.findOne({ _id: id, status: 'approved' }).select('coordinator additionalCoordinators name');
+  const garden = await Garden.findOne({ _id: id, status: 'approved' }).select('coordinator additionalCoordinators areaKey name');
   if (!garden || !isMember(garden, user)) throw new HttpError(404, 'Garden membership is required');
   return garden;
 }
@@ -40,7 +42,7 @@ function gardenInput(req) {
   let body;
   try { body = JSON.parse(req.body?.garden); } catch { throw new HttpError(400, 'Garden details are required'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Invalid garden details');
-  const { name, type, address, totalArea, waterSource, rules, latitude, longitude, contactEmail, plots } = body;
+  const { name, type, address, area, totalArea, waterSource, rules, latitude, longitude, contactEmail, visitInstructions, plots } = body;
   if (![name, type, address, waterSource, rules, contactEmail].every((value) => typeof value === 'string')) {
     throw new HttpError(400, 'Enter a garden name, type, address, water source, rules, and contact email');
   }
@@ -49,8 +51,11 @@ function gardenInput(req) {
         && Number.isFinite(plot.size) && typeof plot.available === 'boolean')) {
     throw new HttpError(400, 'Enter valid coordinates, garden area, plot numbers, and plot sizes');
   }
+  if (visitInstructions !== undefined && typeof visitInstructions !== 'string') {
+    throw new HttpError(400, 'Enter visit instructions as text');
+  }
   return {
-    name, type, address, totalArea, waterSource, rules, latitude, longitude, contactEmail,
+    name, type, address, area, totalArea, waterSource, rules, latitude, longitude, contactEmail, visitInstructions,
     plots: plots.map(({ number, size, sunlight, available }) => ({ number, size, sunlight, available })),
   };
 }
@@ -61,7 +66,7 @@ const list = asyncHandler(async (req, res) => {
     if (req.user.role === 'admin') delete filter.status;
     else if (req.user.role === 'coordinator') {
       delete filter.status;
-      filter.$or = [{ coordinator: req.user._id }, { additionalCoordinators: req.user._id }];
+      filter.$or = coordinatorGardenScopes(req.user);
     } else throw new HttpError(403, 'Only coordinators can manage gardens');
   }
   const gardens = await Garden.find(filter).select('-photos.data').sort('name');
@@ -71,8 +76,16 @@ const list = asyncHandler(async (req, res) => {
 const get = asyncHandler(async (req, res) => res.json(view(await loadGarden(req.params.id, req.user), req.user)));
 
 const create = asyncHandler(async (req, res) => {
+  const input = gardenInput(req);
+  const area = readArea(input.area);
+  const key = areaKey(area);
+  if (req.user.role !== 'admin' && !coordinatorAreaKeys(req.user).includes(key)) {
+    throw new HttpError(403, 'You can only register gardens in an area approved for you');
+  }
   const garden = await Garden.create({
-    ...gardenInput(req),
+    ...input,
+    area,
+    areaKey: key,
     coordinator: req.user._id,
     photos: (req.files ?? []).map(readPhoto),
   });
@@ -80,11 +93,19 @@ const create = asyncHandler(async (req, res) => {
 });
 
 const update = asyncHandler(async (req, res) => {
-  const input = gardenInput(req);
+  const { area, visitInstructions, ...input } = gardenInput(req);
+  const name = area === undefined ? undefined : readArea(area);
   const photos = req.files?.length && req.files.map(readPhoto);
   const garden = await Garden.db.transaction(async (session) => {
     const record = await loadGarden(req.params.id, req.user, true, session);
     if (!manages(record, req.user)) throw new HttpError(403, 'Only this garden’s coordinators can edit it');
+    if (name !== undefined) {
+      const key = areaKey(name);
+      if (req.user.role === 'admin') {
+        record.area = name;
+        record.areaKey = key;
+      } else if (key !== record.areaKey) throw new HttpError(403, 'Only an administrator can change a garden’s area');
+    }
     const removed = record.plots.filter(({ number }) => !input.plots.some((plot) => plot.number === number));
     if (removed.length && await PlotBooking.exists({
       garden: record._id, plotNumber: { $in: removed.map(({ number }) => number) },
@@ -93,6 +114,7 @@ const update = asyncHandler(async (req, res) => {
       throw new HttpError(409, 'Cancel or decline outstanding bookings before removing their plots');
     }
     Object.assign(record, input);
+    if (visitInstructions !== undefined) record.visitInstructions = visitInstructions;
     if (photos) record.photos = photos;
     if (record.status === 'rejected') record.status = 'pending';
     await record.save();

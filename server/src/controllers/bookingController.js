@@ -3,6 +3,7 @@ const PlotBooking = require('../models/PlotBooking');
 const { manages } = require('./gardenController');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { today, addDays, readDate } = require('../middleware/dates');
+const { coordinatorGardenScopes } = require('../services/gardenArea');
 
 const queueStatuses = ['pending', 'waitlisted'];
 const inactivityDays = 21;
@@ -35,7 +36,7 @@ async function lockGarden(id, session) {
   const garden = await Garden.findOneAndUpdate(
     { _id: id, status: 'approved' }, { $inc: { bookingRevision: 1 } },
     { session, timestamps: false },
-  ).select('name coordinator additionalCoordinators plots');
+  ).select('name coordinator additionalCoordinators areaKey plots');
   if (!garden) throw new HttpError(404, 'Approved garden not found');
   return garden;
 }
@@ -69,9 +70,7 @@ const list = asyncHandler(async (req, res) => {
   if (req.query.manage === 'true') {
     if (!['admin', 'coordinator'].includes(req.user.role)) throw new HttpError(403, 'Only coordinators can manage bookings');
     const gardenFilter = { status: 'approved' };
-    if (req.user.role === 'coordinator') gardenFilter.$or = [
-      { coordinator: req.user._id }, { additionalCoordinators: req.user._id },
-    ];
+    if (req.user.role === 'coordinator') gardenFilter.$or = coordinatorGardenScopes(req.user);
     const gardens = await Garden.find(gardenFilter).select('_id').lean();
     delete filter.gardener;
     filter.garden = { $in: gardens.map(({ _id }) => _id) };

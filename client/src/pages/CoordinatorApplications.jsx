@@ -4,13 +4,12 @@ import api, { errMsg } from '../api'
 import { useAuth } from '../auth.jsx'
 import { useResource } from '../useResource'
 
-const emptyForm = { gardenId: '', gardenName: '', note: '', proofUrl: '' }
-
 export default function CoordinatorApplications() {
   const { user } = useAuth()
   const admin = user.role === 'admin'
   const applications = useResource('/coordinator-applications')
   const gardens = useResource(admin ? null : '/gardens')
+  const emptyForm = { gardenId: '', gardenName: '', area: user.area ?? '', note: '', proofUrl: '' }
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,10 +40,13 @@ export default function CoordinatorApplications() {
           save(async () => { await api.post('/coordinator-applications', form); setForm(emptyForm) })
         }}>
           <label>Garden<select value={form.gardenId} onChange={change('gardenId')}>
-            <option value="">Propose a new garden</option>
-            {gardens.data?.map((garden) => <option key={garden._id} value={garden._id}>{garden.name}</option>)}
+            <option value="">Apply for an area</option>
+            {gardens.data?.map((garden) => <option key={garden._id} value={garden._id}>{garden.name}{garden.area && ` · ${garden.area}`}</option>)}
           </select></label>
-          {!form.gardenId && <label>Proposed garden name<input required maxLength={120} value={form.gardenName} onChange={change('gardenName')} /></label>}
+          {!form.gardenId && <>
+            <label>Neighborhood or area<input required maxLength={120} value={form.area} onChange={change('area')} /></label>
+            <label>Proposed garden name (optional)<input maxLength={120} value={form.gardenName} onChange={change('gardenName')} /></label>
+          </>}
           <label className="span-2">Why are you applying?<textarea required maxLength={1200} rows={3} value={form.note} onChange={change('note')} /></label>
           <label className="span-2">Link to proof of your role<input required type="url" maxLength={1000} value={form.proofUrl} onChange={change('proofUrl')} /></label>
           <div className="span-2 actions"><button className="btn" disabled={busy}>Submit application</button></div>
@@ -54,7 +56,12 @@ export default function CoordinatorApplications() {
       {!applications.data?.length && !applications.error && <p className="muted">{applications.data ? 'No applications yet.' : 'Loading applications…'}</p>}
       <div className="list">{applications.data?.map((application) => (
         <article className="card pad" key={application._id}>
-          <div className="registry-row"><h3>{application.gardenName}</h3><span className={`badge ${application.status}`}>{application.status}</span></div>
+          <div className="registry-row">
+            <h3>{application.garden ? application.gardenName : application.area || application.gardenName}</h3>
+            <span className={`badge ${application.status}`}>{application.status}</span>
+          </div>
+          <p className="muted">{application.garden ? 'Garden assignment' : 'Area assignment'}</p>
+          {!application.garden && application.area && application.gardenName && <p>Proposed garden {application.gardenName}</p>}
           {admin && <p>{application.applicant?.name} · {application.applicant?.email}</p>}
           <p className="prewrap">{application.note}</p>
           <a href={application.proofUrl} target="_blank" rel="noreferrer">View submitted proof</a>

@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     },
     password: { type: String, required: [true, 'Password is required'], minlength: 6, select: false },
     area: { type: String, trim: true, default: '' },
+    coordinatorAreas: [{ type: String }],
     role: { type: String, enum: ['gardener', 'coordinator', 'admin'], default: 'gardener' },
     suspended: { type: Boolean, default: false },
     gardenMemberships: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Garden' }],
