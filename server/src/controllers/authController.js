@@ -2,7 +2,10 @@ const User = require('../models/User');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { startSession } = require('../middleware/session');
 
-const publicUser = (u) => ({ _id: u._id, name: u.name, email: u.email, area: u.area, role: u.role });
+const publicUser = (u) => ({
+  _id: u._id, name: u.name, email: u.email, area: u.area, role: u.role,
+  coordinatorAreas: u.coordinatorAreas,
+});
 
 // POST /api/auth/register
 const register = asyncHandler(async (req, res) => {

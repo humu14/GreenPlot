@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import api, { errMsg } from '../api'
+import { useAuth } from '../auth.jsx'
 import GardenMap from './GardenMap.jsx'
 
 const photoTypes = 'image/jpeg,image/png,image/webp'
@@ -7,10 +8,15 @@ const firstPlot = { number: 1, size: '', sunlight: 'full sun', available: true }
 const sunlightLevels = ['full sun', 'partial shade', 'full shade']
 
 export default function GardenForm({ garden, onSaved }) {
+  const { user } = useAuth()
+  const admin = user.role === 'admin'
+  const areas = user.coordinatorAreas ?? []
   const [form, setForm] = useState(() => ({
     name: garden?.name ?? '', type: garden?.type ?? '', address: garden?.address ?? '',
+    area: garden?.area ?? (!garden && areas.length === 1 ? areas[0] : ''),
     totalArea: garden?.totalArea ?? '', waterSource: garden?.waterSource ?? '', rules: garden?.rules ?? '',
     latitude: garden?.latitude ?? '', longitude: garden?.longitude ?? '', contactEmail: garden?.contactEmail ?? '',
+    visitInstructions: garden?.visitInstructions ?? '',
     plots: garden?.plots ?? [firstPlot],
   }))
   const [files, setFiles] = useState([])
@@ -41,6 +47,7 @@ export default function GardenForm({ garden, onSaved }) {
       const data = new FormData()
       data.append('garden', JSON.stringify({
         ...form, ...point, totalArea: Number(form.totalArea),
+        area: (garden && !admin) || !form.area ? undefined : form.area,
         plots: form.plots.map((plot) => ({ ...plot, number: Number(plot.number), size: Number(plot.size) })),
       }))
       for (const file of files) data.append('photos', file)
@@ -59,9 +66,20 @@ export default function GardenForm({ garden, onSaved }) {
       <label>Garden name<input required maxLength={120} value={form.name} onChange={change('name')} /></label>
       <label>Garden type<input required maxLength={80} value={form.type} onChange={change('type')} /></label>
       <label className="span-2">Address<input required maxLength={250} value={form.address} onChange={change('address')} /></label>
+      {admin ? <label className="span-2">Neighborhood or area<input required={!garden || Boolean(garden.area)} maxLength={120}
+        value={form.area} onChange={change('area')} /></label>
+        : garden ? <label className="span-2">Neighborhood or area<input readOnly value={garden.area ?? ''} /></label>
+          : <label className="span-2">Approved area<select required value={form.area} onChange={change('area')}>
+            <option value="">Choose an area</option>
+            {areas.map((area) => <option key={area}>{area}</option>)}
+          </select></label>}
       <label>Total area (m²)<input required type="number" min="0.01" step="0.01" value={form.totalArea} onChange={change('totalArea')} /></label>
       <label>Water source<input required maxLength={160} value={form.waterSource} onChange={change('waterSource')} /></label>
       <label className="span-2">Public coordinator email<input required type="email" maxLength={254} value={form.contactEmail} onChange={change('contactEmail')} /></label>
+      <label className="span-2">In-person visit instructions
+        <textarea maxLength={600} rows={2} value={form.visitInstructions} onChange={change('visitInstructions')} />
+        <span className="small">Add visiting hours or meeting instructions to let gardeners request a visit by email.</span>
+      </label>
       <label className="span-2">Garden rules<textarea required maxLength={3000} rows={3} value={form.rules} onChange={change('rules')} /></label>
       <div className="span-2">
         <p className="small muted">Click the map to pin the garden or enter its coordinates below.</p>

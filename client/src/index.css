@@ -102,6 +102,9 @@ textarea { resize: vertical; }
 .btn.sm { padding: 5px 10px; font-size: 0.85rem; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .garden-map-card { overflow: hidden; }
+#garden-directory-map { scroll-margin-top: 110px; }
+.garden-search { max-width: 360px; margin-bottom: 12px; }
+.garden-card-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .garden-map { height: clamp(250px, 42vw, 440px); isolation: isolate; background: var(--brand-soft); }
 .location-picker { height: 220px; border-radius: 8px; cursor: crosshair; margin-top: 6px; }
 .garden-selection, .module-form { margin-top: 16px; }
