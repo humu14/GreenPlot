@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api, { errMsg } from '../api'
 import { useAuth } from '../auth.jsx'
@@ -7,7 +7,7 @@ import GardenMap from '../components/GardenMap.jsx'
 import GardenForm from '../components/GardenForm.jsx'
 import Modal from '../components/Modal.jsx'
 
-function GardenCard({ garden }) {
+function GardenCard({ garden, onLocate }) {
   return (
     <article className="card pad garden-card">
       {garden.photos[0] && <img className="garden-cover" src={garden.photos[0]} alt={garden.name} />}
@@ -15,8 +15,12 @@ function GardenCard({ garden }) {
         <p className="small muted">{garden.type}</p>
         <h3><Link to={`/gardens/${garden._id}`}>{garden.name}</Link></h3>
         <p>{garden.address}</p>
+        {garden.area && <p className="muted">{garden.area}</p>}
         <p className="muted">{garden.freePlots} free {garden.freePlots === 1 ? 'plot' : 'plots'}</p>
-        <a href={`mailto:${garden.contactEmail}`}>Contact coordinator</a>
+        <div className="garden-card-links">
+          <a href={`mailto:${garden.contactEmail}`}>Contact coordinator</a>
+          {onLocate && <a href="#garden-directory-map" onClick={() => onLocate(garden._id)}>Show on map</a>}
+        </div>
       </div>
     </article>
   )
@@ -27,11 +31,18 @@ export default function Gardens() {
   const navigate = useNavigate()
   const directory = useResource('/gardens')
   const canManage = ['coordinator', 'admin'].includes(user.role)
+  const canRegister = user.role === 'admin' || (user.role === 'coordinator' && user.coordinatorAreas?.length > 0)
   const registry = useResource(canManage ? '/gardens?manage=true' : null)
   const [selected, setSelected] = useState('')
+  const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const select = useCallback((id) => setSelected(id), [])
-  const featured = directory.data?.find((garden) => garden._id === selected)
+  const gardens = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return directory.data?.filter((garden) => [garden.name, garden.area, garden.address]
+      .some((value) => value?.toLowerCase().includes(query)))
+  }, [directory.data, search])
+  const featured = gardens?.find((garden) => garden._id === selected)
 
   return (
     <div className="page">
@@ -39,15 +50,23 @@ export default function Gardens() {
         <div><h1>Gardens and plots</h1><p className="muted">Find approved gardens, available plots, and coordinator contacts.</p></div>
         <div className="actions">
           <Link className="btn ghost" to="/coordinators">{user.role === 'admin' ? 'Review coordinator applications' : 'Coordinator applications'}</Link>
-          {canManage && <button className="btn" onClick={() => setCreating(true)}>Register garden</button>}
+          {canRegister && <button className="btn" onClick={() => setCreating(true)}>Register garden</button>}
         </div>
       </div>
       {directory.error && <p className="alert" role="alert">{directory.error}</p>}
-      <div className="card garden-map-card"><GardenMap gardens={directory.data} onSelect={select} /></div>
+      <label className="garden-search">Search by garden name, area, or address
+        <input type="search" value={search} onChange={(event) => {
+          setSearch(event.target.value)
+          setSelected('')
+        }} />
+      </label>
+      <div id="garden-directory-map" className="card garden-map-card">
+        <GardenMap gardens={gardens} onSelect={select} selectedId={selected} />
+      </div>
       {featured && <div aria-live="polite" className="garden-selection"><GardenCard garden={featured} /></div>}
       <h2>Approved gardens</h2>
-      {directory.data?.length ? <div className="grid">{directory.data.map((garden) => <GardenCard key={garden._id} garden={garden} />)}</div>
-        : !directory.error && <p className="muted">{directory.data ? 'No gardens have been approved yet.' : 'Loading gardens…'}</p>}
+      {gardens?.length ? <div className="grid">{gardens.map((garden) => <GardenCard key={garden._id} garden={garden} onLocate={select} />)}</div>
+        : !directory.error && <p className="muted" role="status">{!gardens ? 'Loading gardens…' : directory.data.length ? 'No gardens match your search.' : 'No gardens have been approved yet.'}</p>}
       {canManage && <>
         <h2>{user.role === 'admin' ? 'Garden review and management' : 'Gardens you manage'}</h2>
         {registry.error && <p className="alert" role="alert">{registry.error}</p>}
@@ -118,6 +137,24 @@ export function GardenDetail() {
             <button className="btn" disabled={busy} onClick={() => act('approved')}>Approve garden</button>
           </div>}
         </section>
+        <h2>Location</h2>
+        <section className="card garden-map-card">
+          <GardenMap point={data} pointName={data.name} />
+          <div className="pad registry-row">
+            <p>{data.address}{data.area && ` · ${data.area}`}</p>
+            <a className="btn ghost sm" target="_blank" rel="noreferrer"
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${data.latitude},${data.longitude}`)}`}>Get directions</a>
+          </div>
+        </section>
+        {data.status === 'approved' && data.visitInstructions && <>
+          <h2>Visit in person</h2>
+          <section className="card pad">
+            <p className="prewrap">{data.visitInstructions}</p>
+            <a href={`mailto:${encodeURIComponent(data.contactEmail).replace('%40', '@')}?subject=${encodeURIComponent(`Visit request for ${data.name}`)}&body=${encodeURIComponent('Hello, I would like to visit the garden. My preferred date and time are: ')}`}>
+              Email the coordinator to arrange a visit
+            </a>
+          </section>
+        </>}
         <h2>Plots</h2>
         <div className="table-wrap card"><table>
           <thead><tr><th>Plot</th><th>Size</th><th>Sunlight</th><th>Availability</th></tr></thead>

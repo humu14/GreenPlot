@@ -16,6 +16,8 @@ const schema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 120 },
   type: { type: String, required: true, trim: true, maxlength: 80 },
   address: { type: String, required: true, trim: true, maxlength: 250 },
+  area: { type: String, maxlength: 120 },
+  areaKey: { type: String, index: true },
   totalArea: { type: Number, required: true, min: 0.01 },
   waterSource: { type: String, required: true, trim: true, maxlength: 160 },
   rules: { type: String, required: true, trim: true, maxlength: 3000 },
@@ -24,6 +26,7 @@ const schema = new mongoose.Schema({
   coordinator: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   additionalCoordinators: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   contactEmail: { type: String, required: true, trim: true, match: /^\S+@\S+\.\S+$/, maxlength: 254 },
+  visitInstructions: { type: String, default: '', trim: true, maxlength: 600 },
   plots: {
     type: [plot],
     validate: {
