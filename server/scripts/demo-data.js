@@ -10,35 +10,35 @@ const gardeners = [
 
 const gardens = [
   {
-    key: 'dhanmondi', name: 'Dhanmondi Lake Rooftop Garden', type: 'Rooftop', address: 'Dhanmondi, Dhaka',
+    key: 'dhanmondi', name: 'Dhanmondi Lake Rooftop Garden', type: 'Rooftop', address: 'Dhanmondi, Dhaka', area: 'Dhanmondi',
     latitude: 23.7467, longitude: 90.3787, coordinator: 'farhana', image: 'rooftop',
     waterSource: 'Rain barrel and rooftop tap', totalArea: 135, sizes: [6, 8, 10, 12, 9, 14, 8],
     rules: 'Keep the central walkway clear. Close the shared tap after watering and take clean seed trays home.',
     status: 'approved',
   },
   {
-    key: 'mohakhali', name: 'Mohakhali Community Beds', type: 'Community plot', address: 'Mohakhali, Dhaka',
+    key: 'mohakhali', name: 'Mohakhali Community Beds', type: 'Community plot', address: 'Mohakhali, Dhaka', area: 'Mohakhali',
     latitude: 23.7792, longitude: 90.4056, coordinator: 'imran', image: 'community',
     waterSource: 'Shared hose and compost station', totalArea: 225, sizes: [14, 16, 12, 10, 9, 15, 10, 11],
     rules: 'Use only the marked paths between beds. Saturday morning is for shared compost and tool maintenance.',
     status: 'approved',
   },
   {
-    key: 'banani', name: 'Banani Terrace Growers', type: 'Rooftop', address: 'Banani, Dhaka',
+    key: 'banani', name: 'Banani Terrace Growers', type: 'Rooftop', address: 'Banani, Dhaka', area: 'Banani',
     latitude: 23.7947, longitude: 90.4043, coordinator: 'imran', image: 'rooftop',
     waterSource: 'Drip line and covered storage tank', totalArea: 112, sizes: [5, 7, 8, 9, 10, 6],
     rules: 'Tie tall plants to a trellis and secure loose pots before windy weather.',
     status: 'approved',
   },
   {
-    key: 'mirpur', name: 'Mirpur Neighbourhood Food Garden', type: 'Community plot', address: 'Mirpur, Dhaka',
+    key: 'mirpur', name: 'Mirpur Neighbourhood Food Garden', type: 'Community plot', address: 'Mirpur, Dhaka', area: 'Mirpur',
     latitude: 23.8089, longitude: 90.3665, coordinator: 'tahsin', image: 'community',
     waterSource: 'Ground-level tap and watering cans', totalArea: 190, sizes: [15, 14, 11, 8, 12, 14, 9],
     rules: 'Water early, label shared tools, and leave one path wide enough for a wheelbarrow.',
     status: 'approved',
   },
   {
-    key: 'uttara', name: 'Uttara School Garden', type: 'School garden', address: 'Uttara, Dhaka',
+    key: 'uttara', name: 'Uttara School Garden', type: 'School garden', address: 'Uttara, Dhaka', area: 'Uttara',
     latitude: 23.8710, longitude: 90.3996, coordinator: 'farhana', image: 'community',
     waterSource: 'School courtyard tap', totalArea: 80, sizes: [6, 8, 8, 10],
     rules: 'Visits are by arrangement. Keep tools in the locked shed after each session.',

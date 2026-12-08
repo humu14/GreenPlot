@@ -11,6 +11,8 @@ const PlotBooking = require('../src/models/PlotBooking');
 const PlantingSchedule = require('../src/models/PlantingSchedule');
 const PlantIdentification = require('../src/models/PlantIdentification');
 const CoordinatorApplication = require('../src/models/CoordinatorApplication');
+const AreaCoordinator = require('../src/models/AreaCoordinator');
+const { areaKey } = require('../src/services/gardenArea');
 const demo = require('./demo-data');
 
 const serverDir = path.resolve(__dirname, '..');
@@ -195,13 +197,16 @@ async function seedDemo() {
       email: logins[key].email, password: logins[key].password,
     }))],
     [Garden, demo.gardens.map(({ key, coordinator, image, sizes, ...fields }) => ({
-      ...fields, _id: gardenId(key), coordinator: userId(coordinator),
+      ...fields, _id: gardenId(key), areaKey: areaKey(fields.area),
       contactEmail: logins[coordinator].email,
       photos: [{ contentType: photos[image].contentType, data: photos[image].data }],
       plots: sizes.map((size, index) => ({
         number: index + 1, size, sunlight: ['full sun', 'full sun', 'partial shade', 'full sun', 'partial shade', 'full shade'][index % 6],
         available: index !== sizes.length - 1,
       })),
+    }))],
+    [AreaCoordinator, demo.gardens.map(({ area, coordinator }) => ({
+      _id: areaKey(area), area, coordinator: userId(coordinator),
     }))],
     [CropJournal, cropJournals],
     [Seed, seedOffers()],
@@ -212,11 +217,11 @@ async function seedDemo() {
     }))],
     [PlantIdentification, identifications(photos)],
     [CoordinatorApplication, [
-      ['sadia', 'mohakhali', 'pending', 'I coordinate Saturday compost sessions and would like to manage the shared beds.'],
-      ['imran', 'banani', 'approved', 'I manage the terrace water supply and shared keys.'],
-      ['meher', 'mirpur', 'rejected', 'I can volunteer for cleanup days and help look after the seedlings.'],
-    ].map(([applicant, garden, status, note]) => ({
-      _id: seedId('application', applicant), applicant: userId(applicant), garden: gardenId(garden), gardenName: names[garden],
+      ['sadia', 'Gulshan', 'pending', 'I coordinate Saturday compost sessions and would like to manage the shared beds.'],
+      ['imran', 'Banani', 'approved', 'I manage the terrace water supply and shared keys.'],
+      ['meher', 'Mirpur', 'rejected', 'I can volunteer for cleanup days and help look after the seedlings.'],
+    ].map(([applicant, area, status, note]) => ({
+      _id: seedId('application', applicant), applicant: userId(applicant), area,
       note, status, proofUrl: 'https://example.com/',
     }))],
   ];

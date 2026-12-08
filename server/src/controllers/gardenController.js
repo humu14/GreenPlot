@@ -4,12 +4,10 @@ const PlotBooking = require('../models/PlotBooking');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { readPhoto, sendPhoto } = require('../middleware/modulePhotos');
 const { today } = require('../middleware/dates');
-const { areaKey, coordinatorAreaKeys, coordinatorGardenScopes, readArea } = require('../services/gardenArea');
+const { areaKey, coordinatorAreaKeys, readArea } = require('../services/gardenArea');
 
 const manages = (garden, user) => user.role === 'admin' || (
-  user.role === 'coordinator' && (garden.coordinator.equals(user._id)
-    || garden.additionalCoordinators.some((id) => id.equals(user._id))
-    || coordinatorAreaKeys(user).includes(garden.areaKey))
+  user.role === 'coordinator' && coordinatorAreaKeys(user).includes(garden.areaKey)
 );
 const isMember = (garden, user) => manages(garden, user) || user.gardenMemberships.some((id) => id.equals(garden._id));
 
@@ -33,7 +31,7 @@ async function loadGarden(id, user, includePhotos = false, session = null) {
 }
 
 async function memberGarden(id, user) {
-  const garden = await Garden.findOne({ _id: id, status: 'approved' }).select('coordinator additionalCoordinators areaKey name');
+  const garden = await Garden.findOne({ _id: id, status: 'approved' }).select('areaKey name');
   if (!garden || !isMember(garden, user)) throw new HttpError(404, 'Garden membership is required');
   return garden;
 }
@@ -66,7 +64,7 @@ const list = asyncHandler(async (req, res) => {
     if (req.user.role === 'admin') delete filter.status;
     else if (req.user.role === 'coordinator') {
       delete filter.status;
-      filter.$or = coordinatorGardenScopes(req.user);
+      filter.areaKey = { $in: coordinatorAreaKeys(req.user) };
     } else throw new HttpError(403, 'Only coordinators can manage gardens');
   }
   const gardens = await Garden.find(filter).select('-photos.data').sort('name');
@@ -86,7 +84,6 @@ const create = asyncHandler(async (req, res) => {
     ...input,
     area,
     areaKey: key,
-    coordinator: req.user._id,
     photos: (req.files ?? []).map(readPhoto),
   });
   res.status(201).json(view(garden, req.user));
@@ -98,7 +95,7 @@ const update = asyncHandler(async (req, res) => {
   const photos = req.files?.length && req.files.map(readPhoto);
   const garden = await Garden.db.transaction(async (session) => {
     const record = await loadGarden(req.params.id, req.user, true, session);
-    if (!manages(record, req.user)) throw new HttpError(403, 'Only this garden’s coordinators can edit it');
+    if (!manages(record, req.user)) throw new HttpError(403, 'Only the area coordinator or an administrator can edit this garden');
     if (name !== undefined) {
       const key = areaKey(name);
       if (req.user.role === 'admin') {
