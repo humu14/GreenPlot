@@ -65,7 +65,9 @@ Register the account that will administer the installation. From the `server` fo
 npm run promote-admin -- admin@example.com
 ```
 
-Sign in as that administrator or reload the app after changing the role. From **Gardens**, users can apply to coordinate a neighborhood or request an assignment to an existing garden. An area approval allows the coordinator to register and manage gardens in that area. A garden assignment gives access to the selected garden. Existing garden assignments stay valid. Administrators review pending garden registrations and can set the area on older garden records.
+Sign in as that administrator or reload the app after changing the role. From **Gardens**, users can apply to coordinate a neighborhood. Each area can have one coordinator, who can register gardens and manage gardens and plot bookings across that area. Administrators review applications and garden registrations and can set the area on older garden records.
+
+At startup, the server imports existing area approvals. If older data lists multiple coordinators for one area, the first active coordinator by account ID keeps the area during import. Administrators can reject pending garden-specific applications so users can reapply for an area. Users with only a previous garden-specific assignment need an approved area application, and older gardens without an area stay under administrator management until an administrator sets their area.
 
 Search the garden directory by name, area, or address to filter the cards and map pins. Each garden has a location map and a directions link. Coordinators can add in-person visit instructions when editing a garden. Once the garden is approved, visitors can use its email link to arrange a visit.
 

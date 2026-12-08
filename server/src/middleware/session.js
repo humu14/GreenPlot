@@ -1,6 +1,7 @@
 const { createHash, randomBytes } = require('node:crypto');
 const Session = require('../models/Session');
 const { HttpError, asyncHandler } = require('./error');
+const { assignedAreas } = require('../services/gardenArea');
 
 const cookieName = 'gp_session';
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -29,7 +30,7 @@ const requireSession = asyncHandler(async (req, res, next) => {
   const session = await Session.findOne({ tokenHash: hash(token), expiresAt: { $gt: new Date() } }).populate('user');
   if (!session?.user) throw new HttpError(401, 'Your session expired. Sign in again.');
   if (session.user.suspended) throw new HttpError(403, 'Account suspended');
-  req.user = session.user;
+  req.user = { ...session.user.toObject(), coordinatorAreas: await assignedAreas(session.user) };
   next();
 });
 

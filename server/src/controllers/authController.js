@@ -1,10 +1,11 @@
 const User = require('../models/User');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { startSession } = require('../middleware/session');
+const { assignedAreas } = require('../services/gardenArea');
 
 const publicUser = (u) => ({
   _id: u._id, name: u.name, email: u.email, area: u.area, role: u.role,
-  coordinatorAreas: u.coordinatorAreas,
+  coordinatorAreas: u.coordinatorAreas ?? [],
 });
 
 // POST /api/auth/register
@@ -35,8 +36,11 @@ const login = asyncHandler(async (req, res) => {
   if (!user || !(await user.matchPassword(password))) throw new HttpError(401, 'Invalid email or password');
   if (user.suspended) throw new HttpError(403, 'Account suspended');
 
+  const profile = publicUser({
+    ...user.toObject(), coordinatorAreas: await assignedAreas(user),
+  });
   await startSession(req, res, user);
-  res.json({ message: 'Login successful', user: publicUser(user) });
+  res.json({ message: 'Login successful', user: profile });
 });
 
 const getSession = (req, res) => res.json({ user: publicUser(req.user) });

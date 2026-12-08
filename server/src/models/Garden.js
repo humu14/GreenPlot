@@ -23,8 +23,6 @@ const schema = new mongoose.Schema({
   rules: { type: String, required: true, trim: true, maxlength: 3000 },
   latitude: { type: Number, required: true, min: -85, max: 85 },
   longitude: { type: Number, required: true, min: -180, max: 180 },
-  coordinator: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  additionalCoordinators: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   contactEmail: { type: String, required: true, trim: true, match: /^\S+@\S+\.\S+$/, maxlength: 254 },
   visitInstructions: { type: String, default: '', trim: true, maxlength: 600 },
   plots: {

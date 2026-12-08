@@ -14,6 +14,7 @@ const identificationRoutes = require('./routes/identificationRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const plantingRoutes = require('./routes/plantingRoutes');
 const { notFound, errorHandler } = require('./middleware/error');
+const { importAreaApprovals } = require('./services/gardenArea');
 
 const app = express();
 
@@ -42,11 +43,12 @@ const PORT = process.env.PORT || 1683;
 
 mongoose
   .connect(process.env.MONGO_URI)
-  .then(() => {
+  .then(async () => {
+    await importAreaApprovals();
     console.log('MongoDB connected');
     app.listen(PORT, () => console.log(`GreenPlot API running on http://127.0.0.1:${PORT}`));
   })
   .catch((err) => {
-    console.error('MongoDB connection failed:', err.message);
+    console.error('Server startup failed:', err.message);
     process.exit(1);
   });
