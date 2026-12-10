@@ -14,6 +14,9 @@ const CoordinatorApplication = require('../src/models/CoordinatorApplication');
 const AreaCoordinator = require('../src/models/AreaCoordinator');
 const Harvest = require('../src/models/Harvest');
 const Question = require('../src/models/Question');
+const TaskReminder = require('../src/models/TaskReminder');
+const HarvestSwap = require('../src/models/HarvestSwap');
+const Workshop = require('../src/models/Workshop');
 const { areaKey } = require('../src/services/gardenArea');
 const demo = require('./demo-data');
 
@@ -232,10 +235,9 @@ function moduleThreeRecords() {
   return [[Harvest, harvests], [Question, questions]];
 }
 
-async function seedModuleThree() {
-  const models = moduleThreeRecords();
+async function seedMissing(models) {
   await Promise.all(models.map(([Model]) => Model.init()));
-  const counts = await mongoose.connection.transaction(async (session) => {
+  return mongoose.connection.transaction(async (session) => {
     const counts = [];
     for (const [Model, records] of models) {
       const present = await Model.distinct('_id', { _id: { $in: records.map(({ _id }) => _id) } }).session(session);
@@ -246,7 +248,54 @@ async function seedModuleThree() {
     }
     return counts;
   });
-  console.log(`Added ${counts[0]} harvest records and ${counts[1]} community questions.`);
+}
+
+async function memberFeatureRecords() {
+  const at = (offset, hours) => new Date(Number(day(offset)) + (hours - 6) * 3600000);
+  const tasks = [];
+  for (const [index, title, offset, hours, repeatDays] of [
+    [0, 'Water the tomato beds', -4, 7, 1],
+    [0, 'Check the chili supports', 1, 16, 7],
+    [6, 'Water the Mohakhali plot', 0, 17, 2],
+  ]) {
+    const booking = await PlotBooking.findOne({ _id: seedId('booking', index), status: 'approved' }).lean();
+    if (!booking || day(offset) < booking.startsOn || day(offset) > booking.endsOn) continue;
+    tasks.push({
+      _id: seedId('plot-task', title), garden: booking.garden, gardener: booking.gardener, booking: booking._id,
+      title, startsAt: at(offset, hours), nextDueAt: at(offset, hours), repeatDays, reminderMinutes: 15,
+    });
+  }
+  const workshops = [
+    {
+      _id: seedId('workshop', 'trellises'), garden: gardenId('dhanmondi'), organizer: userId('farhana'),
+      title: 'Build a rooftop tomato trellis', location: 'Dhanmondi garden tool bench',
+      description: 'Tie a rooftop trellis, then practice supporting stems without cutting into them.',
+      startsAt: at(5, 10), endsAt: at(5, 11), capacity: 1,
+      registrations: [
+        { member: userId('nabila'), status: 'confirmed', registeredAt: at(-2, 9) },
+        { member: userId('sadia'), status: 'waitlisted', registeredAt: at(-1, 10) },
+      ],
+    },
+    {
+      _id: seedId('workshop', 'compost'), garden: gardenId('mohakhali'), organizer: userId('imran'),
+      title: 'Compost mixing morning', location: 'Mohakhali compost station',
+      description: 'Turn the shared pile and check its moisture before adding dry leaves.',
+      startsAt: at(-5, 9), endsAt: at(-5, 11), capacity: 8,
+      registrations: [{ member: userId('nabila'), status: 'confirmed', attendance: 'present', registeredAt: at(-8, 10) }],
+    },
+  ];
+  const swaps = [
+    ['tomatoes', 'nabila', 'dhanmondi', 'Tomatoes', '2 kg', 'swap', 'tomato', 'open'],
+    ['greens', 'sadia', 'mohakhali', 'Red amaranth', '3 bunches', 'giveaway', 'greens', 'open'],
+    ['chilies', 'meher', 'mirpur', 'Chili peppers', '15 pieces', 'swap', 'chili', 'pending'],
+  ];
+  const listings = await Promise.all(swaps.map(async ([key, owner, garden, produce, quantity, mode, photo, status]) => ({
+    _id: seedId('swap', key), owner: userId(owner), garden: gardenId(garden), produce, quantity, mode, status,
+    pickupStartsAt: at(3, 15), pickupEndsAt: at(3, 17), pickupDetails: 'Meet by the garden entrance.',
+    photos: [{ contentType: 'image/jpeg', data: await readFile(path.join(photoDir, `${photo}.jpg`)) }],
+    requests: key === 'tomatoes' ? [{ requester: userId('sadia'), message: 'I can bring a bunch of amaranth.' }] : [],
+  })));
+  return [[TaskReminder, tasks], [HarvestSwap, listings], [Workshop, workshops]];
 }
 
 async function seedDemo() {
@@ -311,7 +360,9 @@ async function main() {
   try {
     await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
     await seedDemo();
-    await seedModuleThree();
+    const models = [...moduleThreeRecords(), ...await memberFeatureRecords()];
+    const counts = await seedMissing(models);
+    console.log(`Added ${models.map(([Model], index) => `${counts[index]} ${Model.modelName}`).join(', ')}.`);
   } finally {
     await mongoose.disconnect();
   }

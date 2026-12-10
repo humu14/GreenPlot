@@ -14,6 +14,10 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Seasonal Planting Calendar | Browse monthly sowing, transplant, and harvest windows. Filter by crops in your journal and estimate transplant and harvest dates from a sowing date. Administrators enter crop schedules. |
 | Harvest Log | Record harvests by crop and season in kilograms or whole items. Edit and delete your records, filter by crop, season, or year, and see totals by crop. |
 | Community Q&A | Ask and answer gardening questions, search by title or description, filter by crop or problem tag, upvote answers, and accept one answer to your question. |
+| Plot Tasks | Set recurring plot reminders, sync them to Google Calendar, and mark work done. Coordinators see tasks overdue by three days on their active plots. |
+| Harvest Swaps | Offer surplus produce for a swap or giveaway, review and accept requests, send pickup confirmations, and rate completed exchanges. |
+| Weather Alerts | View a five-day garden forecast and receive in-app alerts for heavy rain, heatwaves, and strong wind in your gardens. |
+| Workshops & Events | Host events with seat limits, register or join a waitlist, sync confirmed seats to Google Calendar, and record attendance. |
 | Gardener accounts | Create an account and sign in to manage journals, listings, and requests. |
 
 ## Technology stack
@@ -23,7 +27,7 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Frontend | React, React Router, Vite, and Axios |
 | Backend | Node.js, Express, and Multer |
 | Database | MongoDB and Mongoose |
-| External services | Leaflet with OpenStreetMap tiles, Plant.id for identification, and Cloudinary for crop journal photos |
+| External services | OpenStreetMap, Plant.id, Cloudinary, Google Calendar, Resend, and OpenWeatherMap |
 
 ## Run locally
 
@@ -40,6 +44,12 @@ Set `MONGO_URI` in `server/.env` to your MongoDB connection string. The default 
 Set `PLANT_ID_API_KEY` in the same file to enable photo identification. Keep the key on the server. [Plant.id API access](https://admin.kindwise.com/public/docs)
 
 Set `CLOUDINARY_URL` in `server/.env` to your Cloudinary product environment's API URL (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) to store new crop journal photos in Cloudinary. GreenPlot serves the images through its journal access checks. With the setting empty, new uploads use local storage. Bundled demo photos and existing local uploads continue to use local storage. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference)
+
+For Google Calendar sync, enable the Calendar API and create a **Web application** OAuth client. Set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET`, and generate a stable encryption key for `GOOGLE_CALENDAR_TOKEN_KEY` using `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Register `http://localhost:5173/api/google-calendar/callback` with the OAuth client for local development. For a deployed app, register its HTTPS callback and set `GOOGLE_CALENDAR_REDIRECT_URI` to that URL. Users connect their own accounts from **Plot Tasks**. The app syncs plot reminders and confirmed workshops, and **Sync now** retries failed updates. [Google OAuth web application setup](https://developers.google.com/identity/protocols/oauth2/web-server)
+
+For swap confirmation emails, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender address on a verified domain. A successful acceptance shows the pickup details immediately in GreenPlot. If Resend fails, either participant can retry within 24 hours. [Resend API](https://resend.com/docs/api-reference/emails/send-batch-emails)
+
+Set `OPENWEATHER_API_KEY` to enable five-day forecasts and daily in-app alerts. The server refreshes each approved garden's forecast every 24 hours while running. Alerts appear for garden members and active plot holders. GreenPlot flags at least 10 mm of rain in three hours, wind or gusts of 50 km/h or more, and temperatures of at least 35 °C on consecutive days. [OpenWeatherMap five-day forecast](https://openweathermap.org/api/forecast5)
 
 In the first terminal, start the backend.
 
@@ -59,7 +69,7 @@ npm run dev
 
 Open [GreenPlot](http://localhost:5173) to register a gardener account. Check the [API health endpoint](http://127.0.0.1:1683/api/health) to confirm the database connection.
 
-To populate the configured database with sample records, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, identification examples, harvest records, and community questions. Rerun it to add missing Module 3 examples to an existing demo database. Generated garden and crop photos are bundled with the seeder, and sample login credentials are saved to the ignored `server/demo-logins.local.json` file. Sign in as the demo user Nabila to see harvest records across crops, seasons, and units.
+To populate a demo database, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, identification examples, harvest records, community questions, plot tasks, harvest swaps, and workshops. Rerun it to add missing Module 3 examples to an existing demo database. Sample records include a flagged task and a waitlisted workshop registration. The seeder uses bundled photos and does not send emails, write to Google Calendar, or insert weather forecasts. Sample login credentials are saved to the ignored `server/demo-logins.local.json` file.
 
 ## Garden approval and community review
 
@@ -108,6 +118,11 @@ From **Planting Calendar**, an administrator can add a schedule for each crop an
 | Planting schedules and date estimates | `/api/planting-calendar` and `/api/planting-calendar/:id/estimate` |
 | Personal harvest history and totals | `/api/harvests` and `/api/harvests/:id` |
 | Community questions, answers, and votes | `/api/questions`, `/api/questions/:id`, and `/api/questions/:id/answers` |
+| Recurring plot tasks and coordinator flags | `/api/tasks`, `/api/tasks/:id/complete`, and `/api/tasks/flags` |
+| Harvest swap listings, requests, and ratings | `/api/harvest-swaps`, `/api/harvest-swaps/:id/requests`, and `/api/harvest-swaps/:id/rating` |
+| Five-day forecasts and garden alerts | `/api/weather/gardens/:id` and `/api/weather/alerts` |
+| Workshops, registration, and attendance | `/api/workshops`, `/api/workshops/:id/registration`, and `/api/workshops/:id/roster` |
+| Google Calendar connection and sync | `/api/google-calendar/connect` and `/api/google-calendar/sync` |
 
 Import [the Postman collection](postman/GreenPlot.postman_collection.json) and register the owner and borrower under **0. Auth**. Run the matching login request before switching roles so Postman’s cookie jar uses the right account. Use the same host throughout. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
 
