@@ -13,6 +13,8 @@ const coordinatorRoutes = require('./routes/coordinatorRoutes');
 const identificationRoutes = require('./routes/identificationRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const plantingRoutes = require('./routes/plantingRoutes');
+const harvestRoutes = require('./routes/harvestRoutes');
+const questionRoutes = require('./routes/questionRoutes');
 const { notFound, errorHandler } = require('./middleware/error');
 
 const app = express();
@@ -34,6 +36,8 @@ app.use('/api/coordinator-applications', coordinatorRoutes);
 app.use('/api/identifications', identificationRoutes);
 app.use('/api/plot-bookings', bookingRoutes);
 app.use('/api/planting-calendar', plantingRoutes);
+app.use('/api/harvests', harvestRoutes);
+app.use('/api/questions', questionRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

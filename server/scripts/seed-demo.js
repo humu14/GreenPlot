@@ -11,6 +11,8 @@ const PlotBooking = require('../src/models/PlotBooking');
 const PlantingSchedule = require('../src/models/PlantingSchedule');
 const PlantIdentification = require('../src/models/PlantIdentification');
 const CoordinatorApplication = require('../src/models/CoordinatorApplication');
+const Harvest = require('../src/models/Harvest');
+const Question = require('../src/models/Question');
 const demo = require('./demo-data');
 
 const serverDir = path.resolve(__dirname, '..');
@@ -181,6 +183,70 @@ function identifications(photos) {
   }));
 }
 
+function moduleThreeRecords() {
+  const harvests = [
+    ['nabila', 'Tomato', 'Winter', -3, 2.75, 'kg', 'excellent', 'Picked the ripe fruit from the rooftop trellis.'],
+    ['nabila', 'Tomato', 'Winter', -12, 1.6, 'kg', 'good', 'The first large picking from this bed.'],
+    ['nabila', 'Tomato', 'Winter', -7, 6, 'count', 'good', 'Six smaller tomatoes went into the kitchen basket.'],
+    ['nabila', 'Red amaranth', 'Winter', -5, 0.9, 'kg', 'excellent', 'Cut the outer leaves and left the crowns.'],
+    ['nabila', 'Chili pepper', 'Monsoon', -110, 18, 'count', 'fair', 'Picked before the afternoon rain.'],
+    ['sadia', 'Chili pepper', 'Winter', -4, 24, 'count', 'good', 'First picking from the shared bed.'],
+    ['arman', 'Tomato', 'Winter', -8, 3.2, 'kg', 'good', 'Set aside the softer fruit for cooking.'],
+    ['meher', 'Red amaranth', 'Winter', -2, 1.35, 'kg', 'excellent', 'Harvested just before the morning watering.'],
+  ].map(([owner, crop, season, offset, quantity, unit, quality, note], index) => ({
+    _id: seedId('harvest', index), owner: userId(owner), crop, season, date: day(offset), quantity, unit, quality, note,
+  }));
+  const questions = [
+    {
+      key: 'split-tomatoes', author: 'nabila', title: 'Why are my rooftop tomatoes splitting after rain?',
+      description: 'The fruits look fine until a heavy shower, then small cracks form around the stem. How can I keep the next batch from splitting?',
+      cropTag: 'Tomato', problemTag: 'Watering', accepted: 0, posted: -11,
+      answers: [
+        ['farhana', 'Keep the potting mix evenly moist between showers. Mulch helps slow drying so the next rain is less of a sudden change.', ['nabila', 'sadia'], -10],
+        ['arman', 'I pick fruit just as it starts to color when heavy rain is forecast, then let it finish ripening indoors.', ['meher'], -9],
+      ],
+    },
+    {
+      key: 'amaranth-regrowth', author: 'sadia', title: 'Can I get a second harvest from red amaranth?',
+      description: 'I have enough leaves for a first picking. Where should I cut if I want the plants to keep growing?',
+      cropTag: 'Red amaranth', problemTag: 'Harvesting', posted: -6,
+      answers: [['meher', 'Take a few outer leaves from each plant and leave the growing tips. I give the bed time to put on fresh leaves before picking again.', ['farhana'], -5]],
+    },
+    {
+      key: 'chili-flowers', author: 'arman', title: 'Why are chili flowers dropping on my balcony?',
+      description: 'The plant gets morning sun and makes plenty of flowers, but few pods set. What should I check first?',
+      cropTag: 'Chili pepper', problemTag: 'Flowering', posted: -2, answers: [],
+    },
+  ].map(({ key, author, accepted, posted, answers, ...question }) => {
+    const responses = answers.map(([member, text, voters, answered], index) => ({
+      _id: seedId('answer', `${key}/${index}`), author: userId(member), text, votes: voters.map(userId),
+      createdAt: day(answered), updatedAt: day(answered),
+    }));
+    return {
+      ...question, _id: seedId('question', key), author: userId(author), answers: responses,
+      acceptedAnswer: responses[accepted]?._id ?? null, createdAt: day(posted), updatedAt: day(posted),
+    };
+  });
+  return [[Harvest, harvests], [Question, questions]];
+}
+
+async function seedModuleThree() {
+  const models = moduleThreeRecords();
+  await Promise.all(models.map(([Model]) => Model.init()));
+  const counts = await mongoose.connection.transaction(async (session) => {
+    const counts = [];
+    for (const [Model, records] of models) {
+      const present = await Model.distinct('_id', { _id: { $in: records.map(({ _id }) => _id) } }).session(session);
+      const installed = new Set(present.map(String));
+      const missing = records.filter(({ _id }) => !installed.has(String(_id)));
+      if (missing.length) await Model.create(missing, { session, ordered: true });
+      counts.push(missing.length);
+    }
+    return counts;
+  });
+  console.log(`Added ${counts[0]} harvest records and ${counts[1]} community questions.`);
+}
+
 async function seedDemo() {
   if (await User.exists({ _id: userId('nabila') })) {
     console.log('GreenPlot demo records are already installed.');
@@ -240,6 +306,7 @@ async function main() {
   try {
     await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
     await seedDemo();
+    await seedModuleThree();
   } finally {
     await mongoose.disconnect();
   }
