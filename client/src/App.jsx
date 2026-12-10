@@ -15,6 +15,9 @@ const Gardens = lazy(() => import('./pages/Gardens.jsx'))
 const GardenDetail = lazy(() => import('./pages/Gardens.jsx').then(({ GardenDetail }) => ({ default: GardenDetail })))
 const PlotBookings = lazy(() => import('./pages/PlotBookings.jsx'))
 const PlantingCalendar = lazy(() => import('./pages/PlantingCalendar.jsx'))
+const Harvests = lazy(() => import('./pages/Harvests.jsx'))
+const CommunityQuestions = lazy(() => import('./pages/CommunityQuestions.jsx'))
+const QuestionDetail = lazy(() => import('./pages/CommunityQuestions.jsx').then(({ QuestionDetail }) => ({ default: QuestionDetail })))
 
 function Private({ children }) {
   const { user, loading } = useAuth()
@@ -40,6 +43,8 @@ function Nav() {
             <NavLink to="/seeds/requests">Seed Requests</NavLink>
             <NavLink to="/plot-bookings">Plot Booking</NavLink>
             <NavLink to="/planting-calendar">Planting Calendar</NavLink>
+            <NavLink to="/harvests">Harvest Log</NavLink>
+            <NavLink to="/questions">Community Q&amp;A</NavLink>
           </nav>
         )}
         <div className="spacer" />
@@ -93,6 +98,9 @@ export default function App() {
             <Route path="/coordinators" element={<Private><CoordinatorApplications /></Private>} />
             <Route path="/plot-bookings" element={<Private><PlotBookings /></Private>} />
             <Route path="/planting-calendar" element={<Private><PlantingCalendar /></Private>} />
+            <Route path="/harvests" element={<Private><Harvests /></Private>} />
+            <Route path="/questions" element={<Private><CommunityQuestions /></Private>} />
+            <Route path="/questions/:id" element={<Private><QuestionDetail /></Private>} />
             <Route path="/identify" element={<Private><PlantIdentification /></Private>} />
             <Route path="*" element={<div className="page"><h1>Page not found</h1></div>} />
           </Routes>
