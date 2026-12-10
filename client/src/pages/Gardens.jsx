@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx'
 import { useResource } from '../useResource'
 import GardenMap from '../components/GardenMap.jsx'
 import GardenForm from '../components/GardenForm.jsx'
+import GardenForecast from '../components/GardenForecast.jsx'
 import Modal from '../components/Modal.jsx'
 
 function GardenCard({ garden, onLocate }) {
@@ -121,6 +122,7 @@ export function GardenDetail() {
           <div className="actions">
             {data.canManage && <button className="btn ghost" onClick={() => setEditing(true)}>Edit garden and plots</button>}
             {data.status === 'approved' && <Link className="btn ghost" to={`/plot-bookings?garden=${id}`}>Check plot availability</Link>}
+            {data.status === 'approved' && <Link className="btn ghost" to={`/workshops?garden=${id}`}>Workshops &amp; events</Link>}
             {data.status === 'approved' && !data.isMember && <button className="btn" disabled={busy} onClick={() => act('join')}>Join garden</button>}
             {data.status === 'approved' && data.isMember && <Link className="btn" to={`/gardens/${id}/identifications`}>Shared identifications</Link>}
           </div>
@@ -156,6 +158,7 @@ export function GardenDetail() {
             </a>
           </section>
         </>}
+        {data.status === 'approved' && <GardenForecast id={id} />}
         <h2>Plots</h2>
         <div className="table-wrap card"><table>
           <thead><tr><th>Plot</th><th>Size</th><th>Sunlight</th><th>Availability</th></tr></thead>

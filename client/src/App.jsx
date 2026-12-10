@@ -17,6 +17,10 @@ const PlotBookings = lazy(() => import('./pages/PlotBookings.jsx'))
 const PlantingCalendar = lazy(() => import('./pages/PlantingCalendar.jsx'))
 const Harvests = lazy(() => import('./pages/Harvests.jsx'))
 const CommunityQuestions = lazy(() => import('./pages/CommunityQuestions.jsx'))
+const Tasks = lazy(() => import('./pages/Tasks.jsx'))
+const HarvestSwaps = lazy(() => import('./pages/HarvestSwaps.jsx'))
+const WeatherAlerts = lazy(() => import('./pages/WeatherAlerts.jsx'))
+const Workshops = lazy(() => import('./pages/Workshops.jsx'))
 const QuestionDetail = lazy(() => import('./pages/CommunityQuestions.jsx').then(({ QuestionDetail }) => ({ default: QuestionDetail })))
 
 function Private({ children }) {
@@ -45,6 +49,10 @@ function Nav() {
             <NavLink to="/planting-calendar">Planting Calendar</NavLink>
             <NavLink to="/harvests">Harvest Log</NavLink>
             <NavLink to="/questions">Community Q&amp;A</NavLink>
+            <NavLink to="/tasks">Plot Tasks</NavLink>
+            <NavLink to="/harvest-swaps">Harvest Swaps</NavLink>
+            <NavLink to="/weather-alerts">Weather Alerts</NavLink>
+            <NavLink to="/workshops">Workshops &amp; Events</NavLink>
           </nav>
         )}
         <div className="spacer" />
@@ -101,6 +109,10 @@ export default function App() {
             <Route path="/harvests" element={<Private><Harvests /></Private>} />
             <Route path="/questions" element={<Private><CommunityQuestions /></Private>} />
             <Route path="/questions/:id" element={<Private><QuestionDetail /></Private>} />
+            <Route path="/tasks" element={<Private><Tasks /></Private>} />
+            <Route path="/harvest-swaps" element={<Private><HarvestSwaps /></Private>} />
+            <Route path="/weather-alerts" element={<Private><WeatherAlerts /></Private>} />
+            <Route path="/workshops" element={<Private><Workshops /></Private>} />
             <Route path="/identify" element={<Private><PlantIdentification /></Private>} />
             <Route path="*" element={<div className="page"><h1>Page not found</h1></div>} />
           </Routes>
