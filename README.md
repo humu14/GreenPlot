@@ -12,6 +12,8 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Seed Library | List seeds to share, search by crop type or availability, request seeds, and track borrowing history. Owners can approve or decline requests, and borrowers can cancel pending requests or record returns. |
 | Plot Booking & Allocation | Find plots by garden, season dates, size, and sunlight. Request a plot or join its waitlist. Coordinators can review requests, warn gardeners about unattended plots, and release them after the notice period. |
 | Seasonal Planting Calendar | Browse monthly sowing, transplant, and harvest windows. Filter by crops in your journal and estimate transplant and harvest dates from a sowing date. Administrators enter crop schedules. |
+| Harvest Log | Record harvests by crop and season in kilograms or whole items. Edit and delete your records, filter by crop, season, or year, and see totals by crop. |
+| Community Q&A | Ask and answer gardening questions, search by title or description, filter by crop or problem tag, upvote answers, and accept one answer to your question. |
 | Gardener accounts | Create an account and sign in to manage journals, listings, and requests. |
 
 ## Technology stack
@@ -21,7 +23,7 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Frontend | React, React Router, Vite, and Axios |
 | Backend | Node.js, Express, and Multer |
 | Database | MongoDB and Mongoose |
-| Map and plant identification | Leaflet with OpenStreetMap tiles, and the Plant.id API |
+| External services | Leaflet with OpenStreetMap tiles, Plant.id for identification, and Cloudinary for crop journal photos |
 
 ## Run locally
 
@@ -36,6 +38,8 @@ Copy-Item server/.env.example server/.env
 Set `MONGO_URI` in `server/.env` to your MongoDB connection string. The default API port is `1683`, and `CLIENT_URL` is `http://localhost:5173`.
 
 Set `PLANT_ID_API_KEY` in the same file to enable photo identification. Keep the key on the server. [Plant.id API access](https://admin.kindwise.com/public/docs)
+
+Set `CLOUDINARY_URL` in `server/.env` to your Cloudinary product environment's API URL (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) to store new crop journal photos in Cloudinary. GreenPlot serves the images through its journal access checks. With the setting empty, new uploads use local storage. Bundled demo photos and existing local uploads continue to use local storage. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference)
 
 In the first terminal, start the backend.
 
@@ -55,7 +59,7 @@ npm run dev
 
 Open [GreenPlot](http://localhost:5173) to register a gardener account. Check the [API health endpoint](http://127.0.0.1:1683/api/health) to confirm the database connection.
 
-To populate the configured database with sample records, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, and identification examples. It skips an already installed dataset. Generated garden and crop photos are bundled with the seeder, and sample login credentials are saved to the ignored `server/demo-logins.local.json` file.
+To populate the configured database with sample records, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, identification examples, harvest records, and community questions. Rerun it to add missing Module 3 examples to an existing demo database. Generated garden and crop photos are bundled with the seeder, and sample login credentials are saved to the ignored `server/demo-logins.local.json` file. Sign in as the demo user Nabila to see harvest records across crops, seasons, and units.
 
 ## Garden approval and community review
 
@@ -102,6 +106,8 @@ From **Planting Calendar**, an administrator can add a schedule for each crop an
 | Incoming and outgoing seed requests | `/api/seeds/:id/requests` and `/api/seed-requests` |
 | Plot availability, requests, and allocation | `/api/plot-bookings/plots` and `/api/plot-bookings` |
 | Planting schedules and date estimates | `/api/planting-calendar` and `/api/planting-calendar/:id/estimate` |
+| Personal harvest history and totals | `/api/harvests` and `/api/harvests/:id` |
+| Community questions, answers, and votes | `/api/questions`, `/api/questions/:id`, and `/api/questions/:id/answers` |
 
 Import [the Postman collection](postman/GreenPlot.postman_collection.json) and register the owner and borrower under **0. Auth**. Run the matching login request before switching roles so Postman’s cookie jar uses the right account. Use the same host throughout. When adding a photo to a journal entry, select a local image for the `photos` form field. Use a separate pending request when trying each of the approve, decline, and cancel actions.
 

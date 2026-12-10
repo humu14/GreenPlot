@@ -3,6 +3,8 @@ const path = require('path');
 const CropJournal = require('../models/CropJournal');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { requireOwnFilter } = require('../middleware/user');
+const cloudinary = require('../services/cloudinary');
+const { escapeRegex } = require('../middleware/text');
 
 const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
 const fileUrl = (file) => `/uploads/${file.filename}`;
@@ -13,11 +15,27 @@ const journalView = (journal) => ({
   coverPhoto: photoUrl(journal.id, journal.coverPhoto),
   entries: journal.entries.map((entry) => entryView(journal.id, entry)),
 });
-const removeFiles = (urls = []) =>
-  urls.forEach((u) => {
-    if (!u || !u.startsWith('/uploads/')) return;
-    fs.unlink(path.join(UPLOAD_DIR, path.basename(u)), () => {});
-  });
+async function storePhoto(file) {
+  if (!process.env.CLOUDINARY_URL?.trim()) return fileUrl(file);
+  file.cloudPhoto = await cloudinary.uploadPhoto(file);
+  await fs.promises.unlink(file.path);
+  return file.cloudPhoto;
+}
+
+async function storePhotos(files = []) {
+  const photos = [];
+  for (const file of files) photos.push(await storePhoto(file));
+  return photos;
+}
+
+const removeFiles = (urls = []) => Promise.all(urls.map(async (url) => {
+  try {
+    if (cloudinary.isCloudPhoto(url)) await cloudinary.deletePhoto(url);
+    else if (url?.startsWith('/uploads/')) await fs.promises.unlink(path.join(UPLOAD_DIR, path.basename(url)));
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Journal photo cleanup failed:', error.message);
+  }
+}));
 
 const loadJournal = async (id) => {
   const journal = await CropJournal.findById(id).populate('owner', 'name area');
@@ -86,18 +104,23 @@ const getPhoto = asyncHandler(async (req, res, next) => {
   const journal = await loadJournal(req.params.id);
   ensureVisible(journal, req.user);
   const { filename } = req.params;
-  const storedPath = `/uploads/${filename}`;
-  const containsPhoto = journal.coverPhoto === storedPath || journal.entries.some((entry) => entry.photos.includes(storedPath));
-  if (filename !== path.basename(filename) || !containsPhoto) throw new HttpError(404, 'Photo not found');
+  const storedPath = [journal.coverPhoto, ...journal.entries.flatMap((entry) => entry.photos)]
+    .find((photo) => photo && path.basename(photo) === filename);
+  if (filename !== path.basename(filename) || !storedPath) throw new HttpError(404, 'Photo not found');
 
   const extension = path.extname(filename).toLowerCase();
   const types = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
+  const contentType = types[extension] || 'application/octet-stream';
+  if (cloudinary.isCloudPhoto(storedPath)) {
+    const data = await cloudinary.downloadPhoto(storedPath);
+    return res.set('X-Content-Type-Options', 'nosniff').type(contentType).send(data);
+  }
   res.sendFile(filename, {
     root: UPLOAD_DIR,
     cacheControl: false,
     acceptRanges: false,
     headers: {
-      'Content-Type': types[extension] || 'application/octet-stream',
+      'Content-Type': contentType,
       'X-Content-Type-Options': 'nosniff',
     },
   }, (err) => {
@@ -111,7 +134,7 @@ const getPhoto = asyncHandler(async (req, res, next) => {
 const createJournal = asyncHandler(async (req, res) => {
   const body = req.body ?? {};
   const data = pick(body, JOURNAL_FIELDS);
-  if (req.file) data.coverPhoto = fileUrl(req.file);
+  if (req.file) data.coverPhoto = await storePhoto(req.file);
   const journal = await CropJournal.create({ ...data, owner: req.user._id });
   res.locals.uploadsSaved = true;
   await journal.populate('owner', 'name area');
@@ -124,10 +147,10 @@ const updateJournal = asyncHandler(async (req, res) => {
 
   const previousCover = journal.coverPhoto;
   Object.assign(journal, pick(req.body ?? {}, JOURNAL_FIELDS));
-  if (req.file) journal.coverPhoto = fileUrl(req.file);
+  if (req.file) journal.coverPhoto = await storePhoto(req.file);
   await journal.save();
   res.locals.uploadsSaved = true;
-  if (req.file) removeFiles([previousCover]);
+  if (req.file) await removeFiles([previousCover]);
   res.json(journalView(journal));
 });
 
@@ -137,7 +160,7 @@ const deleteJournal = asyncHandler(async (req, res) => {
 
   const result = await CropJournal.deleteOne({ _id: journal._id, __v: journal.__v ?? { $exists: false } });
   if (!result.deletedCount) throw new HttpError(409, 'Journal changed. Reload it and try again.');
-  removeFiles([journal.coverPhoto, ...journal.entries.flatMap((e) => e.photos)]);
+  await removeFiles([journal.coverPhoto, ...journal.entries.flatMap((e) => e.photos)]);
   res.json({ message: 'Crop journal deleted', id: journal._id });
 });
 
@@ -146,7 +169,7 @@ const addEntry = asyncHandler(async (req, res) => {
   const journal = await loadOwnedJournal(req);
 
   const { date, note, stage } = req.body ?? {};
-  journal.entries.push({ date: date || new Date(), note, stage, photos: (req.files || []).map(fileUrl) });
+  journal.entries.push({ date: date || new Date(), note, stage, photos: await storePhotos(req.files) });
   await journal.save();
   res.locals.uploadsSaved = true;
   res.status(201).json(entryView(journal.id, journal.entries[journal.entries.length - 1]));
@@ -175,12 +198,15 @@ const updateEntry = asyncHandler(async (req, res) => {
   }
   if (!Array.isArray(remove)) remove = [remove];
   const toRemove = entry.photos.filter((p) => remove.includes(p) || remove.includes(photoUrl(journal.id, p)));
-  entry.photos = entry.photos.filter((p) => !toRemove.includes(p)).concat((req.files || []).map(fileUrl));
-  if (entry.photos.length > 5 && req.files?.length) throw new HttpError(400, 'An entry can have up to five photos');
+  const keptPhotos = entry.photos.filter((p) => !toRemove.includes(p));
+  if (req.files?.length && keptPhotos.length + req.files.length > 5) {
+    throw new HttpError(400, 'An entry can have up to five photos');
+  }
+  entry.photos = keptPhotos.concat(await storePhotos(req.files));
 
   await journal.save();
   res.locals.uploadsSaved = true;
-  removeFiles(toRemove);
+  await removeFiles(toRemove);
   res.json(entryView(journal.id, entry));
 });
 
@@ -194,18 +220,14 @@ const deleteEntry = asyncHandler(async (req, res) => {
   const photos = [...entry.photos];
   entry.deleteOne();
   await journal.save();
-  removeFiles(photos);
+  await removeFiles(photos);
   res.json({ message: 'Entry deleted', id: req.params.entryId });
 });
 
-function escapeRegex(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function cleanupUploads(err, req, res, next) {
+async function cleanupUploads(err, req, res, next) {
   if (!res.locals.uploadsSaved) {
     const files = req.file ? [req.file] : req.files || [];
-    removeFiles(files.map(fileUrl));
+    await removeFiles(files.flatMap((file) => [fileUrl(file), file.cloudPhoto]));
   }
   next(err);
 }
