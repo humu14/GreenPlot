@@ -92,6 +92,11 @@ const updateSeed = asyncHandler(async (req, res) => {
   const seed = await Seed.db.transaction(async (session) => {
     const listing = await loadSeed(req.params.id, session);
     ensureOwner(listing, req.user);
+    if (data.unit !== undefined && data.unit !== listing.unit && await SeedRequest.exists({
+      seed: listing._id, status: { $in: ['pending', 'approved'] },
+    }).session(session)) {
+      throw new HttpError(409, 'Resolve pending requests and outstanding loans before changing the unit');
+    }
     if (data.quantity !== undefined) {
       const quantity = data.quantity === 0 || data.quantity === '0' ? 0 : positiveQuantity(data.quantity);
       const loans = await SeedRequest.find({ seed: listing._id, status: 'approved' }).session(session).select('quantity');

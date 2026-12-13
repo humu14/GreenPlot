@@ -77,6 +77,11 @@ export default function Harvests() {
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
   const { data: options, error: optionsError, reload: reloadOptions } = useResource('/harvests')
+  const years = [...new Set((options?.records ?? []).map((record) => dateInput(new Date(record.date)).slice(0, 4)))].sort().reverse()
+  // Clear filters whose last matching record was edited or removed.
+  if (options && crop && !options.crops.includes(crop)) setCrop('')
+  if (options && season && !options.seasons.includes(season)) setSeason('')
+  if (options && year && !years.includes(year)) setYear('')
   const query = new URLSearchParams()
   if (crop) query.set('crop', crop)
   if (season) query.set('season', season)
@@ -84,7 +89,6 @@ export default function Harvests() {
   const { data: filtered, error: loadError, reload } = useResource(query.size ? `/harvests?${query}` : null)
   const data = query.size ? filtered : options
   const dataError = query.size ? loadError : optionsError
-  const years = [...new Set((options?.records ?? []).map((record) => dateInput(new Date(record.date)).slice(0, 4)))].sort().reverse()
 
   function refresh() {
     reloadOptions()

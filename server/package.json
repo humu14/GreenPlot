@@ -4,6 +4,8 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
+    "images:sync": "node scripts/sync-images.js",
+    "test": "node --test",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "promote-admin": "node scripts/promote-admin.js",

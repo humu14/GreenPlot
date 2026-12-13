@@ -1,13 +1,15 @@
+import JournalPhoto from '../components/JournalPhoto.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api, { errMsg, fmtDate, toInputDate } from '../api'
+import { dateInput } from '../dates.js'
 import { useAuth } from '../auth.jsx'
 import Modal from '../components/Modal.jsx'
 import JournalForm from '../components/JournalForm.jsx'
 
 const STAGES = ['seed', 'germination', 'seedling', 'vegetative', 'flowering', 'fruiting', 'harvest', 'other']
 
-function EntryForm({ journalId, entry, onSaved }) {
+function EntryForm({ crop, journalId, entry, onSaved }) {
   const [form, setForm] = useState({
     date: toInputDate(entry?.date || new Date()),
     note: entry?.note || '',
@@ -62,7 +64,7 @@ function EntryForm({ journalId, entry, onSaved }) {
                 className={`thumb ${remove.includes(p) ? 'removing' : ''}`}
                 onClick={() => setRemove(remove.includes(p) ? remove.filter((x) => x !== p) : [...remove, p])}
               >
-                <img src={p} alt="" />
+                <JournalPhoto src={p} crop={crop} />
               </button>
             ))}
           </div>
@@ -98,7 +100,8 @@ export default function JournalDetail() {
   if (!journal) return <div className="page muted">Loading…</div>
 
   const isOwner = journal.owner?._id === user._id
-  const days = Math.max(0, Math.floor((Date.now() - new Date(journal.sowingDate)) / 86400000))
+  const sowingDay = Date.parse(toInputDate(journal.sowingDate))
+  const days = Math.max(0, (Date.parse(dateInput()) - sowingDay) / 86400000)
 
   const removeJournal = async () => {
     if (!confirm('Delete this journal and all its entries? This cannot be undone.')) return
@@ -127,7 +130,7 @@ export default function JournalDetail() {
     <div className="page">
       <Link to="/journals" className="back">← All journals</Link>
       <div className="card hero">
-        {journal.coverPhoto && <img className="hero-img" src={journal.coverPhoto} alt="" />}
+        <JournalPhoto className="hero-img" src={journal.coverPhoto} crop={journal.cropType} />
         <div className="hero-body">
           <div className="page-head">
             <div>
@@ -185,7 +188,7 @@ export default function JournalDetail() {
               {e.photos.length > 0 && (
                 <div className="thumbs">
                   {e.photos.map((p) => (
-                    <button key={p} className="thumb" onClick={() => setLightbox(p)}><img src={p} alt="" /></button>
+                    <button key={p} className="thumb" onClick={() => setLightbox(p)}><JournalPhoto src={p} crop={journal.cropType} /></button>
                   ))}
                 </div>
               )}
@@ -201,12 +204,12 @@ export default function JournalDetail() {
       )}
       {modal && modal !== 'edit' && (
         <Modal title={modal === 'entry' ? 'New entry' : 'Edit entry'} onClose={() => setModal(null)}>
-          <EntryForm journalId={id} entry={modal === 'entry' ? null : modal} onSaved={closeAndReload} />
+          <EntryForm crop={journal.cropType} journalId={id} entry={modal === 'entry' ? null : modal} onSaved={closeAndReload} />
         </Modal>
       )}
       {lightbox && (
         <div className="modal-backdrop" onClick={() => setLightbox(null)}>
-          <img className="lightbox" src={lightbox} alt="" />
+          <JournalPhoto className="lightbox" src={lightbox} crop={journal.cropType} />
         </div>
       )}
     </div>

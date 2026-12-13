@@ -1,5 +1,5 @@
 const { createHash, randomBytes } = require('node:crypto');
-const { constants, copyFile, mkdir, readFile, writeFile } = require('node:fs/promises');
+const { readFile, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const mongoose = require('mongoose');
 const User = require('../src/models/User');
@@ -21,7 +21,7 @@ const { areaKey } = require('../src/services/gardenArea');
 const demo = require('./demo-data');
 
 const serverDir = path.resolve(__dirname, '..');
-const uploads = path.join(serverDir, 'uploads');
+const localPhotos = require('../src/services/journalPhotos');
 const photoDir = path.join(__dirname, 'demo-photos');
 const credentialsPath = path.join(serverDir, 'demo-logins.local.json');
 require('dotenv').config({ path: path.join(serverDir, '.env'), quiet: true });
@@ -69,39 +69,24 @@ async function loadPhotos() {
     if (data.subarray(0, 3).toString('hex') !== 'ffd8ff' || data.length > 3 * 1024 * 1024) {
       throw new Error(`Expected a JPEG of up to 3 MB for ${key}`);
     }
-    return [key, { file, contentType: 'image/jpeg', data }];
+    return [key, { contentType: 'image/jpeg', data }];
   })));
 }
 
-async function journalPhoto(photos, image, key, slot) {
+async function journalPhoto(key, slot) {
   const filename = `greenplot-demo-${key}-${slot}.jpg`;
-  try {
-    await copyFile(photos[image].file, path.join(uploads, filename), constants.COPYFILE_EXCL);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-  }
+  await localPhotos.restore(filename);
   return `/uploads/${filename}`;
 }
 
-async function journals(photos) {
-  const cases = [
-    ['nabila', 'dhanmondi', 1, 0, 'active', 'garden', -74],
-    ['nabila', 'dhanmondi', 2, 1, 'active', 'private', -75],
-    ['nabila', 'mohakhali', 3, 2, 'harvested', 'garden', -38],
-    ['farhana', 'dhanmondi', 4, 2, 'active', 'garden', -34],
-    ['imran', 'banani', 1, 0, 'harvested', 'garden', -98],
-    ['sadia', 'mohakhali', 4, 1, 'active', 'garden', -92],
-    ['arman', 'banani', 3, 0, 'active', 'garden', -65],
-    ['meher', 'mirpur', 2, 2, 'harvested', 'garden', -42],
-    ['tahsin', 'mirpur', 5, 1, 'active', 'garden', -78],
-  ];
-  await mkdir(uploads, { recursive: true });
+async function journals() {
+  const cases = demo.journals;
   return Promise.all(cases.map(async ([owner, garden, plot, cropIndex, status, visibility, sow], index) => {
-    const [cropType, variety, image, first, second] = demo.crops[cropIndex];
+    const [cropType, variety, , first, second] = demo.crops[cropIndex];
     const key = `journal-${index + 1}`;
     const [coverPhoto, closeup] = await Promise.all([
-      journalPhoto(photos, image, key, 'cover'),
-      journalPhoto(photos, image, key, 'entry'),
+      journalPhoto(key, 'cover'),
+      journalPhoto(key, 'entry'),
     ]);
     return {
       _id: seedId('journal', key), owner: userId(owner), garden: names[garden], plot: String(plot),
@@ -244,6 +229,20 @@ async function seedMissing(models) {
       const installed = new Set(present.map(String));
       const missing = records.filter(({ _id }) => !installed.has(String(_id)));
       if (missing.length) await Model.create(missing, { session, ordered: true });
+      // Restore empty image fields on demo records only. Preserve replacement photos.
+      for (const record of records) {
+        if (!installed.has(String(record._id))) continue;
+        if (Model === Garden || Model === HarvestSwap) {
+          await Model.updateOne({ _id: record._id, 'photos.0': { $exists: false } },
+            { $set: { photos: record.photos } }, { session, timestamps: false });
+        } else if (Model === PlantIdentification) {
+          await Model.updateOne({ _id: record._id, 'photo.data': null },
+            { $set: { photo: record.photo } }, { session, timestamps: false });
+        } else if (Model === CropJournal) {
+          await Model.updateOne({ _id: record._id, coverPhoto: { $in: [null, ''] } },
+            { $set: { coverPhoto: record.coverPhoto } }, { session, timestamps: false });
+        }
+      }
       counts.push(missing.length);
     }
     return counts;
@@ -298,14 +297,32 @@ async function memberFeatureRecords() {
   return [[TaskReminder, tasks], [HarvestSwap, listings], [Workshop, workshops]];
 }
 
+function demoAreas() {
+  return demo.gardens.map(({ area, coordinator }) => ({
+    _id: areaKey(area), area, coordinator: userId(coordinator),
+  }));
+}
+
+function demoApplications() {
+  return [
+    ['sadia', 'Gulshan', 'pending', 'I coordinate Saturday compost sessions and would like to manage the shared beds.'],
+    ['imran', 'Banani', 'approved', 'I manage the terrace water supply and shared keys.'],
+    ['meher', 'Mirpur', 'rejected', 'I can volunteer for cleanup days and help look after the seedlings.'],
+  ].map(([applicant, area, status, note]) => ({
+    _id: seedId('application', applicant), applicant: userId(applicant), area,
+    note, status, proofUrl: 'https://example.com/',
+  }));
+}
+
 async function seedDemo() {
-  if (await User.exists({ _id: userId('nabila') })) {
-    console.log('GreenPlot demo records are already installed.');
-    return;
-  }
   const photos = await loadPhotos();
-  const logins = await credentials();
-  const cropJournals = await journals(photos);
+  const existing = await User.find({ _id: { $in: demo.gardeners.map(([key]) => userId(key)) } }).select('email').lean();
+  const logins = existing.length === demo.gardeners.length ? {} : await credentials();
+  for (const [key] of demo.gardeners) {
+    const account = existing.find(user => user._id.equals(userId(key)));
+    if (account) logins[key] = { email: account.email };
+  }
+  const cropJournals = await journals();
   const models = [
     [User, demo.gardeners.map(([key, name, area, role, memberships]) => ({
       _id: userId(key), name, area, role, gardenMemberships: memberships.map(gardenId),
@@ -320,9 +337,6 @@ async function seedDemo() {
         available: index !== sizes.length - 1,
       })),
     }))],
-    [AreaCoordinator, demo.gardens.map(({ area, coordinator }) => ({
-      _id: areaKey(area), area, coordinator: userId(coordinator),
-    }))],
     [CropJournal, cropJournals],
     [Seed, seedOffers()],
     [SeedRequest, seedLoans()],
@@ -331,35 +345,41 @@ async function seedDemo() {
       _id: seedId('schedule', `${crop}/${season}`), crop, season, sowMonths, transplantMonths, harvestMonths, transplantDays, harvestDays,
     }))],
     [PlantIdentification, identifications(photos)],
-    [CoordinatorApplication, [
-      ['sadia', 'Gulshan', 'pending', 'I coordinate Saturday compost sessions and would like to manage the shared beds.'],
-      ['imran', 'Banani', 'approved', 'I manage the terrace water supply and shared keys.'],
-      ['meher', 'Mirpur', 'rejected', 'I can volunteer for cleanup days and help look after the seedlings.'],
-    ].map(([applicant, area, status, note]) => ({
-      _id: seedId('application', applicant), applicant: userId(applicant), area,
-      note, status, proofUrl: 'https://example.com/',
-    }))],
+    [CoordinatorApplication, demoApplications()],
   ];
 
-  await Promise.all(models.map(([Model]) => Model.init()));
-  const inserted = await mongoose.connection.transaction(async (session) => {
-    if (await User.exists({ _id: userId('nabila') }).session(session)) return false;
-    for (const [Model, records] of models) await Model.create(records, { session, ordered: true });
-    return true;
+  const counts = await seedMissing(models);
+  console.log('Added', models.map(([Model], index) => counts[index] + ' ' + Model.modelName).join(', '));
+  if (counts[0]) console.log('New demo credentials saved to', credentialsPath);
+}
+
+async function repairAreas() {
+  const active = await User.distinct('_id', {
+    _id: { $in: demoAreas().map(record => record.coordinator) },
+    role: 'coordinator', suspended: { $ne: true },
   });
-  if (!inserted) {
-    console.log('GreenPlot demo records are already installed.');
-    return;
+  const areas = demoAreas().filter(record => active.some(id => id.equals(record.coordinator)));
+  const [added] = await seedMissing([[AreaCoordinator, areas]]);
+  console.log('Added coordinator areas:', added);
+  // Older demo databases used garden names instead of coordinator areas.
+  for (const { key, area } of demo.gardens) {
+    await Garden.updateOne({ _id: gardenId(key), area: null, areaKey: null },
+      { $set: { area, areaKey: areaKey(area) } }, { timestamps: false });
   }
-  console.log(`Seeded ${mongoose.connection.name}: ${models.map(([Model, records]) => `${records.length} ${Model.modelName}`).join(', ')}.`);
-  console.log(`Demo plot slots: ${demo.gardens.reduce((total, garden) => total + garden.sizes.length, 0)}.`);
-  console.log(`Demo credentials saved to ${credentialsPath}`);
+  for (const { _id, area } of demoApplications()) {
+    await CoordinatorApplication.updateOne({ _id, area: null }, { $set: { area } }, { timestamps: false });
+  }
 }
 
 async function main() {
   try {
     await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
+    if (process.argv.includes('--areas-only')) {
+      await repairAreas();
+      return;
+    }
     await seedDemo();
+    await repairAreas();
     const models = [...moduleThreeRecords(), ...await memberFeatureRecords()];
     const counts = await seedMissing(models);
     console.log(`Added ${models.map(([Model], index) => `${counts[index]} ${Model.modelName}`).join(', ')}.`);

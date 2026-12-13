@@ -36,11 +36,12 @@ export default function SeedForm({ seed, onSaved }) {
       <label>Quantity *<input type="number" min={seed ? seed.quantity - seed.available : 1} required value={form.quantity} onChange={set('quantity')} /></label>
       <label>
         Unit
-        <select value={form.unit} onChange={set('unit')}>
+        <select disabled={seed && seed.available < seed.quantity} value={form.unit} onChange={set('unit')}>
           <option value="packet">Packets</option>
           <option value="gram">Grams</option>
           <option value="seed">Seeds</option>
         </select>
+        {seed && seed.available < seed.quantity && <small>Unit locked while seeds are on loan.</small>}
       </label>
       <label>Harvest year *<input type="number" min="1990" max="2100" required value={form.harvestYear} onChange={set('harvestYear')} /></label>
       <span />

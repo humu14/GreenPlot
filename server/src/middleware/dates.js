@@ -1,7 +1,8 @@
 const { HttpError } = require('./error');
 
 const DAY_MS = 86400000;
-const today = () => new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS);
+const DHAKA_OFFSET = 6 * 3600000;
+const today = () => new Date(Math.floor((Date.now() + DHAKA_OFFSET) / DAY_MS) * DAY_MS);
 const dateOnly = (date) => date.toISOString().slice(0, 10);
 const addDays = (date, days) => new Date(date.getTime() + days * DAY_MS);
 
@@ -13,4 +14,4 @@ function readDate(value, label) {
   throw new HttpError(400, `Enter a valid ${label}`);
 }
 
-module.exports = { today, dateOnly, addDays, readDate };
+module.exports = { DHAKA_OFFSET, today, dateOnly, addDays, readDate };

@@ -1,4 +1,4 @@
-export const dateInput = (date = new Date()) => date.toISOString().slice(0, 10)
+export const dateInput = (date = new Date()) => gardenDateTimeInput(date).slice(0, 10)
 export const calendarDate = (date) => new Date(date).toLocaleDateString(undefined, {
   day: 'numeric',
   month: 'short',

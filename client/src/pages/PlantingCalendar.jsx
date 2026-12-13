@@ -80,7 +80,7 @@ function ScheduleForm({ schedule, onSaved }) {
 export default function PlantingCalendar() {
   const { user } = useAuth()
   const schedules = useResource('/planting-calendar')
-  const [month, setMonth] = useState(new Date().getMonth() + 1)
+  const [month, setMonth] = useState(() => Number(dateInput().slice(5, 7)))
   const [crop, setCrop] = useState('')
   const [mine, setMine] = useState(false)
   const [editing, setEditing] = useState(null)
