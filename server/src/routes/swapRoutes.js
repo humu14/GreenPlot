@@ -33,7 +33,8 @@ function reviewAccess(swap, user) {
 function viewSwap(swap, user, scores) {
   const owns = same(swap.owner, user._id);
   const canReview = reviewAccess(swap, user);
-  const { _id, owner, garden, mode, produce, quantity, description, pickupStartsAt, pickupEndsAt, status, photos } = swap;
+  const { _id, owner, garden, mode, produce, quantity, description, pickupStartsAt, pickupEndsAt, photos } = swap;
+  const status = ['pending', 'open'].includes(swap.status) && pickupEndsAt <= new Date() ? 'expired' : swap.status;
   const ownRequest = swap.requests.find((request) => same(request.requester, user._id) && !request.withdrawn);
   const requestView = (request) => ({
     _id: request._id, name: request.requester?.name ?? 'Former member', message: request.message,
@@ -144,7 +145,7 @@ router.delete('/:id/requests/:requestId', async (req, res) => {
   const swap = await loadSwap(req.params.id);
   const request = swap.requests.id(req.params.requestId);
   if (!request || !same(request.requester, req.user._id)) throw new HttpError(404, 'Request not found');
-  if (swap.status !== 'open') throw new HttpError(409, 'This request can no longer be withdrawn');
+  if (swap.status !== 'open' || swap.pickupEndsAt <= new Date()) throw new HttpError(409, 'This request can no longer be withdrawn');
   request.withdrawn = true;
   await swap.save();
   res.sendStatus(204);

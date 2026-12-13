@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api, { errMsg } from '../api'
 import { useAuth } from '../auth.jsx'
-import { calendarDate, dateInput } from '../dates'
+import { calendarDate, dateInput, gardenDateTime } from '../dates'
 import { useResource } from '../useResource'
 
 const actionLabels = {
@@ -41,9 +41,9 @@ function BookingList({ managed, resource, act, busy }) {
           <strong>{booking.garden?.name ?? 'Garden'} · Plot {booking.plotNumber}</strong>
           <span>{calendarDate(booking.startsOn)} to {calendarDate(booking.endsOn)}</span>
           {managed && <span className="small muted">Requested by {booking.gardener?.name ?? 'Gardener'}</span>}
-          {booking.lastTendedAt && <span className="small muted">Last tended {calendarDate(booking.lastTendedAt)}</span>}
+          {booking.lastTendedAt && <span className="small muted">Last tended {gardenDateTime(booking.lastTendedAt)}</span>}
           {active && booking.releaseAfter && (
-            <p className="alert" role="status">Inactivity warning. The plot may be released from {calendarDate(booking.releaseAfter)}. Record plot care to clear the warning.</p>
+            <p className="alert" role="status">Inactivity warning. The plot may be released from {gardenDateTime(booking.releaseAfter)}. Record plot care to clear the warning.</p>
           )}
         </div>
         <div className="req-side">
@@ -95,8 +95,9 @@ export default function PlotBookings() {
     setBusy(true)
     setFeedback(null)
     try {
-      const { data } = await request()
-      setFeedback({ text: typeof success === 'function' ? success(data) : success })
+      const { data, headers } = await request()
+      const message = typeof success === 'function' ? success(data) : success
+      setFeedback({ text: headers['x-calendar-sync'] === 'retry' ? message + ' Calendar sync failed. Retry from Plot Tasks.' : message })
       directory.reload()
       booking.reload()
     } catch (error) {

@@ -156,7 +156,7 @@ function SwapCard({ swap, busy, act, onRequest }) {
           <button className="btn ghost danger" disabled={busy} onClick={() => act(() => api.put(`${path}/review`, { status: 'rejected' }), 'Listing rejected.')}>Reject</button>
           <button className="btn" disabled={busy} onClick={() => act(() => api.put(`${path}/review`, { status: 'open' }), 'Listing approved.')}>Approve</button>
         </>}
-        {swap.owns && ['pending', 'open'].includes(swap.status) && <button className="btn ghost danger" disabled={busy} onClick={() => {
+        {swap.owns && ['pending', 'open', 'expired'].includes(swap.status) && <button className="btn ghost danger" disabled={busy} onClick={() => {
           if (window.confirm('Cancel this harvest listing?')) act(() => api.delete(path), 'Listing cancelled.')
         }}>Cancel listing</button>}
         {swap.owns && swap.status === 'accepted' && new Date(swap.pickupStartsAt) <= new Date() && <button className="btn" disabled={busy}

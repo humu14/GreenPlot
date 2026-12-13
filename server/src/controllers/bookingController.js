@@ -4,6 +4,7 @@ const { manages } = require('./gardenController');
 const { HttpError, asyncHandler } = require('../middleware/error');
 const { today, addDays, readDate } = require('../middleware/dates');
 const { coordinatorAreaKeys } = require('../services/gardenArea');
+const calendar = require('../services/googleCalendar');
 
 const queueStatuses = ['pending', 'waitlisted'];
 const inactivityDays = 21;
@@ -130,7 +131,7 @@ const change = asyncHandler(async (req, res) => {
   const { action } = req.params;
   if (![...ownerActions, ...managerActions].includes(action)) throw new HttpError(404, 'Booking action not found');
 
-  const updated = await PlotBooking.db.transaction(async (session) => {
+  const { updated, ended } = await PlotBooking.db.transaction(async (session) => {
     const booking = await PlotBooking.findById(req.params.id).session(session);
     if (!booking) throw new HttpError(404, 'Plot booking not found');
     const garden = await lockGarden(booking.garden, session);
@@ -140,6 +141,7 @@ const change = asyncHandler(async (req, res) => {
 
     const date = today();
     const now = new Date();
+    const ended = booking.status === 'approved' && ['cancel', 'release'].includes(action);
     const { active, canWarn, canRelease } = activity(booking, now, date);
     if (action === 'approve') {
       await approve(booking, garden, session, date);
@@ -165,8 +167,12 @@ const change = asyncHandler(async (req, res) => {
       booking.releasedAt = now;
     }
     await booking.save();
-    return booking;
+    return { updated: booking, ended };
   });
+  if (ended) {
+    const result = await calendar.syncCalendar(updated.gardener);
+    if (action === 'cancel' && result === 'retry') res.set('X-Calendar-Sync', result);
+  }
   res.json(updated);
 });
 

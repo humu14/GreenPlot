@@ -1,12 +1,10 @@
 const { HttpError } = require('../middleware/error');
-const { readDate } = require('../middleware/dates');
+const { readDate, today: localDay, DHAKA_OFFSET: dhakaOffset } = require('../middleware/dates');
 
 const dayMs = 86400000;
-const dhakaOffset = 6 * 3600000;
 const timeZone = 'Asia/Dhaka';
 const dayKey = (date = new Date()) => new Date(Number(date) + dhakaOffset).toISOString().slice(0, 10);
-const localDay = () => new Date(dayKey());
-const bookingEnd = (booking) => new Date(Number(booking.endsOn) + dayMs - dhakaOffset - 1000);
+const bookingEnd = (booking) => new Date(Number(booking.endsOn) + dayMs - dhakaOffset - 1);
 
 function readDateTime(value, label) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {

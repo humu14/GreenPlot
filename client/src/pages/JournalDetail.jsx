@@ -2,6 +2,7 @@ import JournalPhoto from '../components/JournalPhoto.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api, { errMsg, fmtDate, toInputDate } from '../api'
+import { dateInput } from '../dates.js'
 import { useAuth } from '../auth.jsx'
 import Modal from '../components/Modal.jsx'
 import JournalForm from '../components/JournalForm.jsx'
@@ -99,7 +100,8 @@ export default function JournalDetail() {
   if (!journal) return <div className="page muted">Loading…</div>
 
   const isOwner = journal.owner?._id === user._id
-  const days = Math.max(0, Math.floor((Date.now() - new Date(journal.sowingDate)) / 86400000))
+  const sowingDay = Date.parse(toInputDate(journal.sowingDate))
+  const days = Math.max(0, (Date.parse(dateInput()) - sowingDay) / 86400000)
 
   const removeJournal = async () => {
     if (!confirm('Delete this journal and all its entries? This cannot be undone.')) return

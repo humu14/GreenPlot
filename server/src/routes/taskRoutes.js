@@ -15,7 +15,8 @@ const currentBookings = (date = localDay()) => ({ startsOn: { $lte: date }, ends
 
 function taskView(task, now) {
   const { booking, garden } = task;
-  const inactive = booking?.status !== 'approved' || garden?.status !== 'approved' || task.nextDueAt > bookingEnd(booking);
+  const inactive = booking?.status !== 'approved' || garden?.status !== 'approved'
+    || now > bookingEnd(booking) || task.nextDueAt > bookingEnd(booking);
   const status = task.cancelledAt ? 'cancelled' : inactive ? 'ended' : task.nextDueAt <= now ? 'due' : 'upcoming';
   return {
     _id: task._id, booking: booking?._id, plotNumber: booking?.plotNumber, gardenName: garden?.name, gardener: task.gardener,
