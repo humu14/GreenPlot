@@ -24,6 +24,8 @@ const { notFound, errorHandler } = require('./middleware/error');
 const { importAreaApprovals } = require('./services/gardenArea');
 const { startWeatherChecks } = require('./services/weather');
 
+const syncImages = require('../scripts/sync-images');
+
 const app = express();
 
 app.use(cors({ origin: process.env.CLIENT_URL || '*' }));
@@ -60,6 +62,7 @@ mongoose
   .connect(process.env.MONGO_URI)
   .then(async () => {
     await importAreaApprovals();
+    await syncImages().catch(error => console.warn('Image sync failed:', error.name, error.code || ''));
     console.log('MongoDB connected');
     app.listen(PORT, () => console.log(`GreenPlot API running on http://127.0.0.1:${PORT}`));
     startWeatherChecks();

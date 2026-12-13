@@ -41,9 +41,17 @@ Copy-Item server/.env.example server/.env
 
 Set `MONGO_URI` in `server/.env` to your MongoDB connection string. The default API port is `1683`, and `CLIENT_URL` is `http://localhost:5173`.
 
+### Restore journal images
+
+With the shared database configured, `npm start` and `npm run dev` in `server` automatically restore missing journal images. To sync manually from the repository root, run `npm --prefix server run images:sync`. Existing files are skipped. Demo photos come from Git, other local photos from MongoDB. Cloudinary photos and database-backed gardens, swaps and identifications are served directly.
+
+On a machine holding older original files, run `npm --prefix server run images:sync -- --backup` to upload referenced local originals to the configured database. Only do this for photos intended for that database. People with database access can download private journal photos too. Local copies remain on disk after sync. If an original is unavailable, the journal shows a labeled sample until the original is restored.
+
+### Optional services
+
 Set `PLANT_ID_API_KEY` in the same file to enable photo identification. Keep the key on the server. [Plant.id API access](https://admin.kindwise.com/public/docs)
 
-Set `CLOUDINARY_URL` in `server/.env` to your Cloudinary product environment's API URL (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) to store new crop journal photos in Cloudinary. GreenPlot serves the images through its journal access checks. With the setting empty, new uploads use local storage. Bundled demo photos and existing local uploads continue to use local storage. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference)
+Set `CLOUDINARY_URL` in `server/.env` to your Cloudinary product environment's API URL (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) to store new crop journal photos in Cloudinary. GreenPlot serves the images through its journal access checks. With the setting empty, new journal uploads are saved locally and backed up in MongoDB. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference)
 
 For Google Calendar sync, enable the Calendar API and create a **Web application** OAuth client. Set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET`, and generate a stable encryption key for `GOOGLE_CALENDAR_TOKEN_KEY` using `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Register `http://localhost:5173/api/google-calendar/callback` with the OAuth client for local development. For a deployed app, register its HTTPS callback and set `GOOGLE_CALENDAR_REDIRECT_URI` to that URL. Users connect their own accounts from **Plot Tasks**. The app syncs plot reminders and confirmed workshops, and **Sync now** retries failed updates. [Google OAuth web application setup](https://developers.google.com/identity/protocols/oauth2/web-server)
 
@@ -69,7 +77,7 @@ npm run dev
 
 Open [GreenPlot](http://localhost:5173) to register a gardener account. Check the [API health endpoint](http://127.0.0.1:1683/api/health) to confirm the database connection.
 
-To populate a demo database, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, identification examples, harvest records, community questions, plot tasks, harvest swaps, and workshops. Rerun it to add missing Module 3 examples to an existing demo database. Sample records include a flagged task and a waitlisted workshop registration. The seeder uses bundled photos and does not send emails, write to Google Calendar, or insert weather forecasts. Sample login credentials are saved to the ignored `server/demo-logins.local.json` file.
+To populate a demo database, run `npm run seed:demo` from `server`. The command adds linked gardeners, coordinators, gardens, bookings, crop journals, seed listings, planting schedules, identification examples, harvest records, community questions, plot tasks, harvest swaps, and workshops. Rerun it to add missing sample records and repair missing demo area assignments. Existing accounts keep their passwords. Sample records include a flagged task and a waitlisted workshop registration. The seeder uses bundled photos and does not send emails, write to Google Calendar, or insert weather forecasts. Sample login credentials are saved to the ignored `server/demo-logins.local.json` file.
 
 ## Garden approval and community review
 

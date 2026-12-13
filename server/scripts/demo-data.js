@@ -102,4 +102,16 @@ const loans = [
   ['eggplant-return', 'eggplant', 'tahsin', 1, 'returned', 'Returned one packet after harvest.'],
 ];
 
-module.exports = { gardeners, gardens, crops, schedules, seeds, loans };
+const journals = [
+  ['nabila', 'dhanmondi', 1, 0, 'active', 'garden', -74],
+  ['nabila', 'dhanmondi', 2, 1, 'active', 'private', -75],
+  ['nabila', 'mohakhali', 3, 2, 'harvested', 'garden', -38],
+  ['farhana', 'dhanmondi', 4, 2, 'active', 'garden', -34],
+  ['imran', 'banani', 1, 0, 'harvested', 'garden', -98],
+  ['sadia', 'mohakhali', 4, 1, 'active', 'garden', -92],
+  ['arman', 'banani', 3, 0, 'active', 'garden', -65],
+  ['meher', 'mirpur', 2, 2, 'harvested', 'garden', -42],
+  ['tahsin', 'mirpur', 5, 1, 'active', 'garden', -78],
+];
+
+module.exports = { journals, gardeners, gardens, crops, schedules, seeds, loans };

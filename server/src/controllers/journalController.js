@@ -6,7 +6,7 @@ const { requireOwnFilter } = require('../middleware/user');
 const cloudinary = require('../services/cloudinary');
 const { escapeRegex } = require('../middleware/text');
 
-const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
+const localPhotos = require('../services/journalPhotos');
 const fileUrl = (file) => `/uploads/${file.filename}`;
 const photoUrl = (id, storedPath) => storedPath && `/api/journals/${id}/photos/${encodeURIComponent(path.basename(storedPath))}`;
 const entryView = (id, entry) => ({ ...entry.toObject(), photos: entry.photos.map((photo) => photoUrl(id, photo)) });
@@ -16,7 +16,10 @@ const journalView = (journal) => ({
   entries: journal.entries.map((entry) => entryView(journal.id, entry)),
 });
 async function storePhoto(file) {
-  if (!process.env.CLOUDINARY_URL?.trim()) return fileUrl(file);
+  if (!process.env.CLOUDINARY_URL?.trim()) {
+    await localPhotos.backup(file.filename);
+    return fileUrl(file);
+  }
   file.cloudPhoto = await cloudinary.uploadPhoto(file);
   await fs.promises.unlink(file.path);
   return file.cloudPhoto;
@@ -31,7 +34,7 @@ async function storePhotos(files = []) {
 const removeFiles = (urls = []) => Promise.all(urls.map(async (url) => {
   try {
     if (cloudinary.isCloudPhoto(url)) await cloudinary.deletePhoto(url);
-    else if (url?.startsWith('/uploads/')) await fs.promises.unlink(path.join(UPLOAD_DIR, path.basename(url)));
+    else if (url?.startsWith('/uploads/')) await localPhotos.remove(path.basename(url));
   } catch (error) {
     if (error.code !== 'ENOENT') console.error('Journal photo cleanup failed:', error.message);
   }
@@ -115,8 +118,9 @@ const getPhoto = asyncHandler(async (req, res, next) => {
     const data = await cloudinary.downloadPhoto(storedPath);
     return res.set('X-Content-Type-Options', 'nosniff').type(contentType).send(data);
   }
+  if (await localPhotos.restore(filename) === 'missing') throw new HttpError(404, 'Photo not found');
   res.sendFile(filename, {
-    root: UPLOAD_DIR,
+    root: localPhotos.directory,
     cacheControl: false,
     acceptRanges: false,
     headers: {

@@ -1,3 +1,4 @@
+import JournalPhoto from '../components/JournalPhoto.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api, { errMsg, fmtDate } from '../api'
@@ -79,7 +80,7 @@ export default function Journals() {
           {journals.map((j) => (
             <Link key={j._id} to={`/journals/${j._id}`} className="card tile">
               <div className="tile-img">
-                {j.latestPhoto ? <img src={j.latestPhoto} alt="" /> : <span>🌿</span>}
+                <JournalPhoto src={j.latestPhoto} crop={j.cropType} />
                 <span className={`badge ${j.status}`}>{j.status}</span>
               </div>
               <div className="tile-body">
