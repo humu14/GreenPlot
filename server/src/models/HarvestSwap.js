@@ -23,6 +23,8 @@ const schema = new Schema({
   acceptedRequest: Schema.Types.ObjectId,
   acceptedAt: Date,
   confirmationSentAt: Date,
+  confirmationLeaseUntil: Date,
+  confirmationRecipients: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   ratings: [{
     by: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     forMember: { type: Schema.Types.ObjectId, ref: 'User', required: true },
