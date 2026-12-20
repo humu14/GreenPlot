@@ -8,9 +8,9 @@ import JournalDetail from './pages/JournalDetail.jsx'
 import SeedLibrary from './pages/SeedLibrary.jsx'
 import SeedDetail from './pages/SeedDetail.jsx'
 import SeedRequests from './pages/SeedRequests.jsx'
-import CoordinatorApplications from './pages/CoordinatorApplications.jsx'
 import PlantIdentification, { GardenIdentifications } from './pages/PlantIdentification.jsx'
 
+const CoordinatorApplications = lazy(() => import('./pages/CoordinatorApplications.jsx'))
 const Gardens = lazy(() => import('./pages/Gardens.jsx'))
 const GardenDetail = lazy(() => import('./pages/Gardens.jsx').then(({ GardenDetail }) => ({ default: GardenDetail })))
 const PlotBookings = lazy(() => import('./pages/PlotBookings.jsx'))

@@ -6,6 +6,8 @@ const Session = require('../src/models/Session');
 const Task = require('../src/models/TaskReminder');
 const Booking = require('../src/models/PlotBooking');
 const Garden = require('../src/models/Garden');
+const Application = require('../src/models/CoordinatorApplication');
+const AreaCoordinator = require('../src/models/AreaCoordinator');
 const Seed = require('../src/models/Seed');
 const Request = require('../src/models/SeedRequest');
 const Swap = require('../src/models/HarvestSwap');
@@ -28,6 +30,7 @@ let server;
 test.before(async () => {
   const app = express();
   app.use(express.json());
+  app.use('/garden', require('../src/routes/gardenRoutes'));
   for (const name of ['task', 'booking', 'seed', 'swap', 'workshop', 'question', 'harvest', 'coordinator']) app.use('/' + name, require('../src/routes/' + name + 'Routes'));
   app.use(errorHandler);
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
@@ -110,6 +113,44 @@ test('expired produce offers and requests no longer appear open or pending', asy
   const { data } = await api('/swap');
   assert.equal(data[0].status, 'expired');
   assert.equal(data[0].requests[0].status, 'closed');
+});
+
+test('garden requests require an address and name and use the signed-in applicant', async t => {
+  t.mock.method(Application, 'create', async fields => {
+    const application = new Application(fields);
+    await application.validate();
+    return application;
+  });
+  const form = { requestNewGarden: true, gardenName: 'Rooftop', gardenAddress: '45 Lake Road',
+    area: 'Banani', note: 'I own this garden', proofUrl: 'https://example.org/proof',
+    applicant: new ObjectId(), status: 'approved' };
+  for (const key of ['gardenAddress', 'gardenName']) {
+    assert.equal((await api('/coordinator', 'POST', { ...form, [key]: '  ' })).status, 400);
+  }
+  const { status, data } = await api('/coordinator', 'POST', form);
+  assert.equal(status, 201);
+  assert.equal(data.status, 'pending');
+  assert.equal(data.applicant, String(user._id));
+  assert.equal(data.gardenAddress, form.gardenAddress);
+  assert.equal(data.gardenName, form.gardenName);
+  assert.equal((await api('/coordinator', 'POST', { area: form.area, note: form.note, proofUrl: form.proofUrl })).status, 201);
+});
+
+test('only coordinators assigned to the garden area can register as non-admins', async t => {
+  const submit = area => api('/garden', 'POST', { garden: JSON.stringify({
+    name: 'Rooftop', area, address: '45 Lake Road', type: 'Roof', totalArea: 20,
+    latitude: 23, longitude: 90, waterSource: 'Tap', rules: 'Keep clean', contactEmail: 'owner@example.org',
+    plots: [{ number: 1, size: 10, available: true, sunlight: 'full sun' }], status: 'approved',
+  }) });
+  t.mock.method(Garden, 'create', async fields => new Garden(fields));
+  assert.equal((await submit('Banani')).status, 403);
+  t.after(() => { user.role = 'gardener'; });
+  user.role = 'coordinator';
+  t.mock.method(AreaCoordinator, 'find', () => query([{ area: 'Banani' }]));
+  assert.equal((await submit('Gulshan')).status, 403);
+  const result = await submit('Banani');
+  assert.equal(result.status, 201);
+  assert.equal(result.data.status, 'pending');
 });
 
 test('gardeners cannot review coordinator applications or manage bookings', async () => {

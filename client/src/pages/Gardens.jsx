@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api, { errMsg } from '../api'
-import { useAuth } from '../auth.jsx'
+import { useAuth, useGardenAccess } from '../auth.jsx'
 import { useResource } from '../useResource'
 import GardenMap from '../components/GardenMap.jsx'
 import GardenForm from '../components/GardenForm.jsx'
@@ -28,7 +28,7 @@ function GardenCard({ garden, onLocate }) {
 }
 
 export default function Gardens() {
-  const { user } = useAuth()
+  const user = useGardenAccess()
   const navigate = useNavigate()
   const directory = useResource('/gardens')
   const canManage = ['coordinator', 'admin'].includes(user.role)
@@ -50,7 +50,7 @@ export default function Gardens() {
       <div className="page-head">
         <div><h1>Gardens and plots</h1><p className="muted">Find approved gardens, available plots, and coordinator contacts.</p></div>
         <div className="actions">
-          <Link className="btn ghost" to="/coordinators">{user.role === 'admin' ? 'Review coordinator applications' : 'Coordinator applications'}</Link>
+          <Link className="btn ghost" to="/coordinators">{user.role === 'admin' ? 'Review coordinator applications' : canRegister ? 'Coordinator applications' : 'Apply to register a garden'}</Link>
           {canRegister && <button className="btn" onClick={() => setCreating(true)}>Register garden</button>}
         </div>
       </div>
