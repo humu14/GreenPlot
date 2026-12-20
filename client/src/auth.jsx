@@ -22,8 +22,30 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, login, register, logout, setUser }}>{children}</AuthContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext)
+
+// An administrator may have approved an application in another session.
+// eslint-disable-next-line react-refresh/only-export-components
+export function useGardenAccess() {
+  const { user, setUser } = useAuth()
+  useEffect(() => {
+    if (user.role === 'admin') return
+    const request = new AbortController()
+    const refresh = () => api.get('/auth/session', { signal: request.signal })
+      .then(({ data }) => {
+        if (!request.signal.aborted) setUser(current => current?._id === data.user._id ? data.user : current)
+      })
+      .catch(() => {})
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      request.abort()
+      window.removeEventListener('focus', refresh)
+    }
+  }, [user._id, user.role, setUser])
+  return user
+}

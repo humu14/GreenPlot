@@ -7,13 +7,14 @@ const photoTypes = 'image/jpeg,image/png,image/webp'
 const firstPlot = { number: 1, size: '', sunlight: 'full sun', available: true }
 const sunlightLevels = ['full sun', 'partial shade', 'full shade']
 
-export default function GardenForm({ garden, onSaved }) {
+export default function GardenForm({ garden, application, onSaved }) {
   const { user } = useAuth()
   const admin = user.role === 'admin'
   const areas = user.coordinatorAreas ?? []
   const [form, setForm] = useState(() => ({
-    name: garden?.name ?? '', type: garden?.type ?? '', address: garden?.address ?? '',
-    area: garden?.area ?? (!garden && areas.length === 1 ? areas[0] : ''),
+    name: garden?.name ?? application?.gardenName ?? '', type: garden?.type ?? '',
+    address: garden?.address ?? application?.gardenAddress ?? '',
+    area: garden?.area ?? application?.area ?? (!garden && areas.length === 1 ? areas[0] : ''),
     totalArea: garden?.totalArea ?? '', waterSource: garden?.waterSource ?? '', rules: garden?.rules ?? '',
     latitude: garden?.latitude ?? '', longitude: garden?.longitude ?? '', contactEmail: garden?.contactEmail ?? '',
     visitInstructions: garden?.visitInstructions ?? '',

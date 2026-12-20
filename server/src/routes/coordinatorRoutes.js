@@ -14,7 +14,11 @@ router.get('/', asyncHandler(async (req, res) => {
 }));
 
 router.post('/', requireRole('gardener', 'coordinator'), asyncHandler(async (req, res) => {
-  const { gardenId, gardenName, area, note, proofUrl } = req.body ?? {};
+  const { gardenId, gardenName, gardenAddress, requestNewGarden = false, area, note, proofUrl } = req.body ?? {};
+  if (typeof requestNewGarden !== 'boolean') throw new HttpError(400, 'Choose whether to request a new garden');
+  if (requestNewGarden && ![gardenName, gardenAddress].every(value => typeof value === 'string' && value.trim())) {
+    throw new HttpError(400, 'Enter the garden name and address');
+  }
   if (gardenId) throw new HttpError(400, 'Apply to coordinate a neighborhood or area');
   let proof;
   try { proof = new URL(proofUrl); } catch { throw new HttpError(400, 'Provide a valid HTTPS link to your proof'); }
@@ -24,6 +28,8 @@ router.post('/', requireRole('gardener', 'coordinator'), asyncHandler(async (req
   }
   const application = await Application.create({
     applicant: req.user._id,
+    requestNewGarden,
+    gardenAddress: requestNewGarden ? gardenAddress : undefined,
     gardenName,
     area: readArea(area),
     note,
