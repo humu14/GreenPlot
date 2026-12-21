@@ -27,7 +27,8 @@ const requireSession = asyncHandler(async (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   const token = requestToken(req);
   if (!token) throw new HttpError(401, 'Sign in to continue');
-  const session = await Session.findOne({ tokenHash: hash(token), expiresAt: { $gt: new Date() } }).populate('user');
+  const session = await Session.findOne({ tokenHash: hash(token), expiresAt: { $gt: new Date() } })
+    .populate({ path: 'user', select: '+address' });
   if (!session?.user) throw new HttpError(401, 'Your session expired. Sign in again.');
   if (session.user.suspended) throw new HttpError(403, 'Account suspended');
   req.user = { ...session.user.toObject(), coordinatorAreas: await assignedAreas(session.user) };

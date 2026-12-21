@@ -61,10 +61,21 @@ p { margin: 4px 0; }
 .links a.active { background: var(--brand-soft); color: var(--brand); }
 .spacer { flex: 1; }
 .who { display: flex; align-items: center; gap: 8px; }
+.profile-link { display: flex; align-items: center; gap: 8px; }
+.who-name { color: var(--ink); max-width: 12rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 560px) { .who-name { display: none; } }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; }
 
 /* layout */
 .page { max-width: 1120px; margin: 0 auto; padding: 28px 16px 64px; }
+.page.profile { max-width: 740px; overflow-wrap: anywhere; }
+.profile .card { margin-top: 18px; overflow: hidden; }
+.profile-summary { display: flex; align-items: center; gap: 16px; background: var(--brand-soft); padding: 22px; }
+.profile-summary .avatar { flex: none; width: 56px; height: 56px; font-size: 1.5rem; }
+.profile h2 { margin: 0; }
+.profile dl { margin: 0 0 24px; gap: 22px; }
+.profile dd { margin: 5px 0 0; }
+.profile [role="status"] { color: var(--brand); margin: 0 0 16px; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .back { display: inline-block; margin-bottom: 12px; font-size: 0.9rem; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
