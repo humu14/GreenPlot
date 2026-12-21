@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const { Types: { ObjectId } } = require('mongoose');
 const Session = require('../src/models/Session');
+const User = require('../src/models/User');
 const Task = require('../src/models/TaskReminder');
 const Booking = require('../src/models/PlotBooking');
 const Garden = require('../src/models/Garden');
@@ -30,6 +31,7 @@ let server;
 test.before(async () => {
   const app = express();
   app.use(express.json());
+  app.use('/auth', require('../src/routes/authRoutes'));
   app.use('/garden', require('../src/routes/gardenRoutes'));
   for (const name of ['task', 'booking', 'seed', 'swap', 'workshop', 'question', 'harvest', 'coordinator']) app.use('/' + name, require('../src/routes/' + name + 'Routes'));
   app.use(errorHandler);
@@ -113,6 +115,46 @@ test('expired produce offers and requests no longer appear open or pending', asy
   const { data } = await api('/swap');
   assert.equal(data[0].status, 'expired');
   assert.equal(data[0].requests[0].status, 'closed');
+});
+
+test('profile updates only change personal fields on the signed-in account', async t => {
+  const account = { ...user, email: 'owner@example.org', address: 'Old road', password: 'private' };
+  t.mock.method(User, 'findOneAndUpdate', (filter, update, options) => {
+    assert.equal(filter._id, user._id);
+    assert.equal(options.runValidators, true);
+    assert.deepEqual(update.$set, { name: 'Alice', area: 'Banani', address: '12 Lake Road' });
+    return query({ toObject: () => ({ ...account, ...update.$set }) });
+  });
+  const result = await api('/auth/profile', 'PATCH', {
+    _id: new ObjectId(), role: 'admin', password: 'new password', suspended: true,
+    name: ' Alice ', area: 'Banani', address: ' 12 Lake Road ',
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.user.address, '12 Lake Road');
+  assert.equal(result.data.user.email, account.email);
+  assert.equal(result.data.user.role, 'gardener');
+  assert.equal(result.data.user.password, undefined);
+});
+
+test('profile rejects invalid fields and requests without a session', async () => {
+  for (const changes of [{ name: ' ' }, { address: 'x'.repeat(251) }, { area: {} }, { role: 'admin' }]) {
+    assert.equal((await api('/auth/profile', 'PATCH', changes)).status, 400);
+  }
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/auth/profile', { method: 'PATCH' });
+  assert.equal(response.status, 401);
+});
+
+test('email changes require the current password and handle duplicate addresses', async t => {
+  t.mock.method(User, 'findById', () => query({ matchPassword: async value => value === 'correct' }));
+  t.mock.method(User, 'findOneAndUpdate', (_, update) => {
+    if (update.$set.email === 'taken@example.org') throw Object.assign(new Error(), { code: 11000 });
+    return query({ toObject: () => ({ ...user, ...update.$set }) });
+  });
+  const change = (currentPassword, email = 'Next@Example.org') => api('/auth/profile', 'PATCH', { email, currentPassword });
+  assert.equal((await change()).status, 403);
+  assert.equal((await change('wrong')).status, 403);
+  assert.equal((await change('correct', 'taken@example.org')).status, 409);
+  assert.equal((await change('correct')).data.user.email, 'next@example.org');
 });
 
 test('garden requests require an address and name and use the signed-in applicant', async t => {

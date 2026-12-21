@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
+import Profile from './pages/Profile.jsx'
 import Journals from './pages/Journals.jsx'
 import JournalDetail from './pages/JournalDetail.jsx'
 import SeedLibrary from './pages/SeedLibrary.jsx'
@@ -58,8 +59,11 @@ function Nav() {
         <div className="spacer" />
         {user ? (
           <div className="who">
-            <span className="avatar">{user.name[0]?.toUpperCase()}</span>
-            <span className="who-name">{user.name}</span>
+            <NavLink className="profile-link" to="/profile">
+              <span className="avatar" aria-hidden="true">{user.name[0]?.toUpperCase()}</span>
+              <span className="who-name">{user.name}</span>
+              <span className="small">My profile</span>
+            </NavLink>
             <button
               className="btn ghost sm"
               onClick={async () => {
@@ -94,6 +98,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/profile" element={<Private><Profile /></Private>} />
             <Route path="/" element={<Navigate to="/journals" replace />} />
             <Route path="/journals" element={<Private><Journals /></Private>} />
             <Route path="/journals/:id" element={<Private><JournalDetail /></Private>} />
