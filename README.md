@@ -20,6 +20,14 @@ GreenPlot is a web app for urban gardeners and rooftop farming communities. Gard
 | Workshops & Events | Host events with seat limits, register or join a waitlist, sync confirmed seats to Google Calendar, and record attendance. |
 | Gardener accounts | Create an account and sign in to manage journals, listings, and requests. |
 
+## Team contributions by feature
+
+| Team member | Module 1 | Module 2 | Module 3 |
+| --- | --- | --- | --- |
+| Humaira Ayesha | Crop Journal | Seed Library | Harvest Log<br>Community Q&A |
+| Sumaiya Islam | Garden & Plot Registry | Plot Booking & Allocation | Plot Tasks<br>Harvest Swaps |
+| Samiha Nowshin | Plant Identification | Seasonal Planting Calendar | Weather Alerts<br>Workshops & Events |
+
 ## Technology stack
 
 | Layer | Technology |
